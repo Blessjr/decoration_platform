@@ -24,7 +24,50 @@ def env_list(name, default=""):
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-this-secret-key-please")
 DEBUG = os.getenv("DEBUG", "True").lower() == "true"
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "127.0.0.1,localhost,testserver")
+
+# ---- Hosting platforms (Vercel / Render / Railway / Fly / AWS) ----------
+# Behind a PaaS, trust the proxy's forwarded protocol so HTTPS redirects +
+# secure cookies work (no SSL-redirect loop). ALLOWED_HOSTS must include the
+# public domain; we auto-allow Vercel domains + the Vercel-provided host vars.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+def _add_host(host):
+    host = (host or "").strip().lower()
+    if host and host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(host)
+
+# Specific deployed domain(s) if provided, plus general PaaS patterns.
+for _h in (
+    os.getenv("SITE_DOMAIN"),
+    os.getenv("ALLOWED_HOST"),
+    os.getenv("VERCEL_URL"),                          # Vercel sets this (no scheme)
+    os.getenv("VERCEL_PROJECT_PRODUCTION_URL"),       # Vercel production URL
+    os.getenv("RENDER_EXTERNAL_HOSTNAME"),
+    os.getenv("RAILWAY_PUBLIC_DOMAIN"),
+    os.getenv("FLY_APP_NAME") and f'{os.getenv("FLY_APP_NAME")}.fly.dev',
+):
+    _add_host(_h)
+_add_host(".vercel.app")   # match any *.vercel.app deployment
+_add_host(".onrender.com")
+_add_host(".up.railway.app")
+_add_host(".fly.dev")
+
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "")
+
+def _add_origin(origin):
+    origin = (origin or "").strip()
+    if origin and origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(origin)
+
+_site_domain = (os.getenv("SITE_DOMAIN") or "").strip()
+for _o in (
+    os.getenv("SITE_URL"),
+    (f"https://{_site_domain}" if _site_domain else None),
+    (f"https://{os.getenv('VERCEL_PROJECT_PRODUCTION_URL')}" if os.getenv("VERCEL_PROJECT_PRODUCTION_URL") else None),
+    (f"https://{os.getenv('VERCEL_URL')}" if os.getenv("VERCEL_URL") else None),
+    "https://*.vercel.app",
+):
+    _add_origin(_o)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
