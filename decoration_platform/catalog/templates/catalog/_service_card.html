@@ -1,0 +1,17 @@
+{% load core_extras %}
+<article class="svc">
+  <a class="cover" href="{% url 'catalog:detail' service.pk %}" aria-label="{{ service.name }} details">
+    {% if service.cover_image %}<img src="{{ service.cover_image.url }}" alt="" loading="lazy" width="480" height="360">{% else %}<span aria-hidden="true">🛎️</span>{% endif %}
+  </a>
+  <div class="body">
+    {% if service.category %}<span class="small muted">{{ service.category.name }}</span>{% endif %}
+    <h3 style="margin:0"><a href="{% url 'catalog:detail' service.pk %}">{{ service.name }}</a></h3>
+    <p class="small muted" style="margin:0">{{ service.short_description|default:service.description|truncatechars:90 }}</p>
+    {% if service.review_count %}<div class="small">{% stars service.avg_rating %} <span class="muted">({{ service.review_count }} review{{ service.review_count|pluralize }})</span></div>{% endif %}
+    <div class="price">{% if service.starting_price is not None %}From {{ service.starting_price|money }}{% else %}Price on request{% endif %}</div>
+    <div class="actions">
+      <a class="btn btn-soft btn-sm" href="{% url 'catalog:detail' service.pk %}">Details<span class="visually-hidden"> for {{ service.name }}</span></a>
+      <a class="btn btn-brand btn-sm" href="{% url 'client_portal:booking_create' service.pk %}">Book now<span class="visually-hidden"> {{ service.name }}</span></a>
+    </div>
+  </div>
+</article>

@@ -1,0 +1,14 @@
+﻿{% extends base_template %}
+{% block page_title %}Chat conversations{% endblock %}
+{% block content %}
+<p class="small"><a href="{% url 'chatbot:manage' %}">← Chatbot settings</a></p>
+<div class="card">
+  {% for c in chats %}
+    <a class="list-row" href="{% url 'chatbot:conversation_detail' c.pk %}">
+      <div class="avatar">{% if c.user %}{{ c.user.initial }}{% else %}?{% endif %}</div>
+      <div class="grow"><strong>{{ c.user.display_name|default:"Visitor" }}</strong><span class="small muted">{{ c.messages.all|length }} messages · {{ c.created_at|date:"M d, Y, g:i A" }}</span></div>
+      <span class="btn btn-soft btn-sm">Open</span>
+    </a>
+  {% empty %}<div class="empty"><div class="big">💬</div>No conversations yet.</div>{% endfor %}
+</div>
+{% endblock %}

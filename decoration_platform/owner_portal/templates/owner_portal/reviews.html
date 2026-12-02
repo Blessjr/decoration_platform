@@ -1,0 +1,65 @@
+﻿{% extends "owner_portal/base.html" %}
+{% load core_extras %}
+
+{% comment %}
+  Owner portal: customer reviews.
+  Context: reviews (Review queryset, select_related client/service)
+{% endcomment %}
+
+{% block page_title %}Customer reviews{% endblock page_title %}
+
+{% block content %}
+<div class="stack">
+  {% for r in reviews %}
+    <article class="card">
+
+      <div class="between row">
+        <div>
+          {% stars r.rating %}
+          <strong>{{ r.client.display_name }}</strong>
+          <span class="small muted">
+            on {{ r.service.name }} ·
+            <time datetime="{{ r.created_at|date:'Y-m-d' }}">{{ r.created_at|date:"M d, Y" }}</time>
+          </span>
+          {% if r.is_verified %}<span class="badge ok">Verified</span>{% endif %}
+          {% if not r.is_visible %}<span class="badge muted">Hidden</span>{% endif %}
+        </div>
+
+        <form method="post" action="{% url 'owner_portal:review_toggle' r.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost btn-sm"
+                  aria-label="{% if r.is_visible %}Hide{% else %}Show{% endif %} review by {{ r.client.display_name }}">
+            {% if r.is_visible %}Hide{% else %}Show{% endif %}
+          </button>
+        </form>
+      </div>
+
+      {% if r.comment %}<p>{{ r.comment|linebreaksbr }}</p>{% endif %}
+
+      {% if r.owner_reply %}
+        <div class="reply"><strong>Your reply:</strong> {{ r.owner_reply }}</div>
+      {% endif %}
+
+      <details class="reply-toggle">
+        <summary>{% if r.owner_reply %}Edit reply{% else %}Reply publicly{% endif %}</summary>
+        <form method="post" action="{% url 'owner_portal:review_reply' r.pk %}">
+          {% csrf_token %}
+          <label for="reply-{{ r.pk }}" class="visually-hidden">
+            Your public reply to {{ r.client.display_name }}
+          </label>
+          <textarea id="reply-{{ r.pk }}" name="owner_reply" rows="2"
+                    placeholder="Thank the client or answer their comment…">{{ r.owner_reply }}</textarea>
+          <button type="submit" class="btn btn-soft btn-sm">Save reply</button>
+        </form>
+      </details>
+
+    </article>
+  {% empty %}
+    <div class="empty card" role="status">
+      <div class="big" aria-hidden="true">★</div>
+      No reviews yet.
+    </div>
+  {% endfor %}
+</div>
+{% include "partials/pagination.html" with page_obj=reviews querystring_prefix=querystring_prefix %}
+{% endblock content %}

@@ -1,0 +1,20 @@
+﻿{% extends "admin_portal/base.html" %}{% load core_extras %}
+{% block page_title %}Review moderation{% endblock %}
+{% block content %}
+<div class="card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Rating</th><th>Review</th><th>Client</th><th>Service</th><th>Visible</th><th></th></tr></thead>
+  <tbody>
+  {% for r in reviews %}
+    <tr>
+      <td>{% stars r.rating %}</td><td style="max-width:360px">{{ r.comment|truncatechars:140 }}</td><td>{{ r.client.display_name }}</td><td>{{ r.service.name }}</td>
+      <td>{% if r.is_visible %}<span class="badge ok">Public</span>{% else %}<span class="badge muted">Hidden</span>{% endif %}</td>
+      <td class="row" style="flex-wrap:nowrap">
+        <form method="post" action="{% url 'admin_portal:review_toggle' r.pk %}">{% csrf_token %}<button class="btn btn-soft btn-sm">{% if r.is_visible %}Hide{% else %}Show{% endif %}</button></form>
+        <form method="post" action="{% url 'admin_portal:review_delete' r.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" data-confirm="Delete this review permanently?">Delete</button></form>
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="6" class="empty">No reviews yet.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% include "partials/pagination.html" with page_obj=reviews querystring_prefix=querystring_prefix %}
+{% endblock %}

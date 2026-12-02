@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Services{% endblock %}
+{% block meta_description %}Browse our decoration packages and book a free quote.{% endblock %}
+{% block content %}
+<div class="container page">
+  <div class="page-title"><div class="eyebrow">Choose your style</div><h1>Our services</h1><p class="muted">Pick an option, then send a booking request. The owner will accept or decline it.</p></div>
+  <form class="searchbar" method="get" role="search" aria-label="Search services">
+    <label for="service-q" class="visually-hidden">Search services</label>
+    <input type="search" id="service-q" name="q" value="{{ q }}" placeholder="Search services…">
+    {% if current_category %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
+    <button class="btn">Search</button>
+  </form>
+  <div class="filters" aria-label="Filter by category">
+    <a href="{% url 'catalog:services' %}" class="{% if not current_category %}on{% endif %}"{% if not current_category %} aria-current="true"{% endif %}>All</a>
+    {% for c in categories %}<a href="?category={{ c.pk }}" class="{% if current_category == c.pk|stringformat:'s' %}on{% endif %}"{% if current_category == c.pk|stringformat:'s' %} aria-current="true"{% endif %}>{{ c.name }}</a>{% endfor %}
+  </div>
+  <div class="grid g3">
+    {% for service in services %}{% include "catalog/_service_card.html" %}
+    {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big" aria-hidden="true">🔍</div>No services found.</div>{% endfor %}
+  </div>
+  {% include "partials/pagination.html" with page_obj=services querystring_prefix=querystring_prefix %}
+</div>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "owner_portal/base.html" %}{% load core_extras %}
+
+{% comment %}
+  Owner portal: services list and quick "add category" form.
+
+  Context:
+    services  Service queryset, annotated with n_bookings
+              (select_related: category)
+    cat_form  Category form (name, description), posted to category_create
+
+  Service fields used: name, cover_image, short_description, category,
+  starting_price, is_featured, is_active
+{% endcomment %}
+
+{% block page_title %}Services{% endblock page_title %}
+
+{% block topbar_actions %}
+  <a class="btn btn-brand btn-sm" href="{% url 'owner_portal:service_create' %}">
+    <span aria-hidden="true">+</span> New service
+  </a>
+{% endblock topbar_actions %}
+
+{% block content %}
+
+{# ── Services table ─────────────────────────────────────────────────── #}
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <caption class="visually-hidden">Your services</caption>
+      <thead>
+        <tr>
+          <th scope="col"><span class="visually-hidden">Image</span></th>
+          <th scope="col">Service</th>
+          <th scope="col">Category</th>
+          <th scope="col">From</th>
+          <th scope="col">Bookings</th>
+          <th scope="col">Status</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in services %}
+          <tr>
+            <td class="col-thumb">
+              {% if s.cover_image %}
+                <img class="thumb" src="{{ s.cover_image.url }}" alt="" width="54" height="54" loading="lazy">
+              {% else %}
+                <div class="avatar thumb" aria-hidden="true">🎀</div>
+              {% endif %}
+            </td>
+            <td>
+              <strong>{{ s.name }}</strong>
+              {% if s.is_featured %}<span class="badge info">Featured</span>{% endif %}
+              <br>
+              <span class="small muted">{{ s.short_description|truncatechars:60 }}</span>
+            </td>
+            <td>{{ s.category|default:"—" }}</td>
+            <td>
+              {% if s.starting_price is not None %}{{ s.starting_price|money }}{% else %}&mdash;{% endif %}
+            </td>
+            <td>{{ s.n_bookings }}</td>
+            <td>
+              {% if s.is_active %}
+                <span class="badge ok">Visible</span>
+              {% else %}
+                <span class="badge muted">Hidden</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="row row--nowrap">
+                <a class="btn btn-soft btn-sm" href="{% url 'owner_portal:service_edit' s.pk %}"
+                   aria-label="Edit {{ s.name }}">Edit</a>
+                <form method="post" action="{% url 'owner_portal:service_delete' s.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-ghost btn-sm"
+                          aria-label="Delete {{ s.name }}"
+                          data-confirm="Delete this service? (If it has bookings it will only be hidden.)">
+                    Delete
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="empty">No services yet. Add your first one!</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# ── Add a category ─────────────────────────────────────────────────── #}
+<section class="card card--small mt-lg" aria-labelledby="category-title">
+  <h3 id="category-title">Add a category</h3>
+  <form method="post" action="{% url 'owner_portal:category_create' %}" class="row row--nowrap">
+    {% csrf_token %}
+    <label for="{{ cat_form.name.id_for_label }}" class="visually-hidden">{{ cat_form.name.label }}</label>
+    {{ cat_form.name }}
+    <label for="{{ cat_form.description.id_for_label }}" class="visually-hidden">{{ cat_form.description.label }}</label>
+    {{ cat_form.description }}
+    <button type="submit" class="btn btn-soft">Add</button>
+  </form>
+</section>
+
+{% endblock content %}

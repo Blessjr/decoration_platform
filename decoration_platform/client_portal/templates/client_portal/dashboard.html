@@ -1,0 +1,43 @@
+﻿{% extends "client_portal/base.html" %}
+{% block page_title %}Hello, {{ user.first_name|default:user.username }} 👋{% endblock %}
+{% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'catalog:services' %}">+ New booking</a>{% endblock %}
+{% block content %}
+<div class="grid g4">
+  <div class="stat hl"><div class="ico">📅</div><div><div class="num">{{ stats.total }}</div><div class="lbl">All bookings</div></div></div>
+  <div class="stat"><div class="ico">⏳</div><div><div class="num">{{ stats.pending }}</div><div class="lbl">Awaiting reply</div></div></div>
+  <div class="stat"><div class="ico">✅</div><div><div class="num">{{ stats.accepted }}</div><div class="lbl">Accepted</div></div></div>
+  <div class="stat"><div class="ico">🎉</div><div><div class="num">{{ stats.completed }}</div><div class="lbl">Completed</div></div></div>
+</div>
+
+{% if to_review %}
+<div class="tag-note" style="margin-top:1.25rem">🌟 Your event{{ to_review|length|pluralize }} {{ to_review|length|pluralize:"is,are" }} done — how did it go?
+  {% for b in to_review %}<a href="{% url 'client_portal:review_create' b.service_id %}"><strong>Review “{{ b.service.name }}”</strong></a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+{% endif %}
+
+<div class="grid g2" style="margin-top:1.25rem">
+  <div class="card">
+    <div class="card-head"><h3>Upcoming events</h3></div>
+    {% for b in upcoming %}
+      <a class="list-row" href="{% url 'client_portal:booking_detail' b.pk %}">
+        <div class="avatar">{{ b.event_date|date:"d" }}</div>
+        <div class="grow"><strong>{{ b.service.name }}</strong><span class="small muted">{{ b.event_date|date:"D, M d, Y" }} · {{ b.event_location }}</span></div>
+        {% include "partials/booking_badge.html" %}
+      </a>
+    {% empty %}<div class="empty">No accepted events yet.</div>{% endfor %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Recent requests</h3><a class="small" href="{% url 'client_portal:booking_list' %}">View all</a></div>
+    {% for b in recent %}
+      <a class="list-row" href="{% url 'client_portal:booking_detail' b.pk %}">
+        <div class="grow"><strong>{{ b.service.name }}</strong><span class="small muted">{{ b.reference }} · {{ b.event_date|date:"M d, Y" }}</span></div>
+        {% include "partials/booking_badge.html" %}
+      </a>
+    {% empty %}<div class="empty"><div class="big">🎈</div>You haven't booked anything yet.<br><a class="btn btn-brand btn-sm" style="margin-top:.7rem" href="{% url 'catalog:services' %}">Browse services</a></div>{% endfor %}
+  </div>
+</div>
+
+{% if featured %}
+<h2 style="margin-top:2rem">Ideas for your next event</h2>
+<div class="grid g3">{% for service in featured %}{% include "catalog/_service_card.html" %}{% endfor %}</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,46 @@
+﻿{% extends "base.html" %}{% load core_extras %}
+{% block title %}{{ service.name }}{% endblock %}
+{% block content %}
+<div class="container page">
+  <p class="small"><a href="{% url 'catalog:services' %}">← All services</a></p>
+  <div class="grid g2" style="align-items:start">
+    <div>
+      <div class="media" style="background:#f0e2cb">
+        {% if service.cover_image %}<img src="{{ service.cover_image.url }}" alt="{{ service.name }}">{% else %}<div style="aspect-ratio:4/3;display:grid;place-items:center;font-size:5rem" aria-hidden="true">🎀</div>{% endif %}
+      </div>
+    </div>
+    <div class="stack">
+      {% if service.category %}<span class="badge info">{{ service.category.name }}</span>{% endif %}
+      <h1 style="font-size:2.2rem">{{ service.name }}</h1>
+      {% if stats.n %}<div>{% stars stats.avg %} <strong>{{ stats.avg|floatformat:1 }}</strong> <span class="muted">({{ stats.n }} review{{ stats.n|pluralize }})</span></div>{% endif %}
+      <div style="font-size:1.4rem;font-weight:700;color:var(--brand-dark)">{% if service.starting_price is not None %}From {{ service.starting_price|money }}{% else %}Price on request{% endif %}</div>
+      {% if service.duration_note %}<p class="muted">⏱ {{ service.duration_note }}</p>{% endif %}
+      <p>{{ service.description|linebreaksbr }}</p>
+      <div class="row">
+        <a class="btn btn-brand" href="{% url 'client_portal:booking_create' service.pk %}">Book this service</a>
+        <a class="btn btn-ghost" href="{% url 'core:contact' %}">Ask a question</a>
+      </div>
+      {% if not user.is_authenticated %}<p class="small muted">You'll be asked to log in or create a free account when you book.</p>{% endif %}
+    </div>
+  </div>
+
+  {% if media %}
+  <section class="section"><h2>Examples of this service</h2>
+    <div class="masonry">{% for item in media %}{% include "partials/media_card.html" %}{% endfor %}</div>
+  </section>
+  {% endif %}
+
+  <section class="section">
+    <div class="section-head"><h2>Reviews</h2>
+      {% if can_review %}<a class="btn btn-brand btn-sm" href="{% url 'client_portal:review_create' service.pk %}">Write a review</a>
+      {% elif has_reviewed %}<span class="muted small">You already reviewed this service ✓</span>
+      {% elif not user.is_authenticated %}<a class="btn btn-ghost btn-sm" href="{% url 'accounts:login' %}?next={% url 'client_portal:review_create' service.pk %}">Log in to review</a>{% endif %}
+    </div>
+    <div class="grid g3">
+      {% for r in reviews %}{% include "core/_review_card.html" %}
+      {% empty %}<div class="empty card" style="grid-column:1/-1">No reviews for this service yet.</div>{% endfor %}
+    {% include "partials/pagination.html" with page_obj=reviews querystring_prefix=querystring_prefix param=param %}
+    </div>
+  </section>
+</div>
+{% endblock %}

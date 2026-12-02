@@ -1,0 +1,32 @@
+{% extends base_template %}
+{% block page_title %}{% if conversation.subject %}{{ conversation.subject }}{% else %}Conversation{% endif %}{% endblock %}
+{% block content %}
+<p class="small"><a href="{% url 'messaging:inbox' %}">← All messages</a></p>
+<div class="card card--medium">
+  <h2 style="margin-bottom:.4rem">{% if conversation.subject %}{{ conversation.subject }}{% else %}Conversation with {{ conversation.client.display_name }}{% endif %}</h2>
+  <p class="small muted">
+    {% if conversation.booking %}<a href="{% url 'client_portal:booking_detail' conversation.booking.pk %}">{{ conversation.booking.service.name }} · {{ conversation.booking.reference }}</a>{% else %}No booking attached{% endif %}
+  </p>
+
+  <ol class="chat-log" style="list-style:none;padding:0;margin:1rem 0" aria-label="Conversation messages">
+    {% for m in messages %}
+      <li class="{% if m.sender_id == request.user.pk %}u{% else %}b{% endif %}">
+        <strong class="visually-hidden">{{ m.sender.display_name|default:"system" }}:</strong>
+        <span>{{ m.body|linebreaksbr }}</span>
+        <span class="small muted" style="display:block;margin-top:.2rem">{{ m.created_at|date:"M d, Y, g:i A" }}</span>
+      </li>
+    {% empty %}
+      <li class="b muted">No messages yet.</li>
+    {% endfor %}
+  </ol>
+
+  <form method="post" action="{% url 'messaging:send' conversation.pk %}">
+    {% csrf_token %}
+    <div class="form-field">
+      <label for="msg-body">Your message</label>
+      <textarea id="msg-body" name="body" rows="3" required maxlength="5000" placeholder="Type your message…"></textarea>
+    </div>
+    <button class="btn btn-brand">Send message</button>
+  </form>
+</div>
+{% endblock %}

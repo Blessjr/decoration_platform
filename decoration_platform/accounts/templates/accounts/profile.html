@@ -1,0 +1,11 @@
+{% extends base_template %}
+{% block page_title %}My profile{% endblock %}
+{% block content %}
+<div class="card card--medium">
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <p class="muted">Signed in as <strong>{{ user.username }}</strong> · role: {{ user.get_role_display }}{% if user.is_superuser %} · superuser{% endif %}</p>
+    {% include "partials/form_fields.html" with form=form %}
+    <button class="btn btn-brand">Save profile</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "owner_portal/base.html" %}
+
+{% comment %}
+  Owner portal: create or edit a service.
+
+  Context:
+    form     ModelForm for the service (supports image upload)
+    service  Service being edited; absent or None when creating a new one
+{% endcomment %}
+
+{% block page_title %}{% if service %}Edit service{% else %}New service{% endif %}{% endblock page_title %}
+
+{% block content %}
+<div class="card card--medium">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% include "partials/form_fields.html" with form=form %}
+    <div class="row">
+      <button type="submit" class="btn btn-brand">Save service</button>
+      <a class="btn btn-ghost" href="{% url 'owner_portal:service_list' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock content %}

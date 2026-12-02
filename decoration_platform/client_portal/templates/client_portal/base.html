@@ -1,0 +1,11 @@
+﻿{% extends "dashboard_base.html" %}
+{% block role_label %}Client{% endblock %}
+{% block portal %}client{% endblock %}
+{% block nav %}
+  <a href="{% url 'client_portal:dashboard' %}" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">▦</span> Overview</a>
+  <a href="{% url 'catalog:services' %}" {% if active == 'book' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">✿</span> Book a service</a>
+  <a href="{% url 'client_portal:booking_list' %}" {% if active == 'bookings' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">📅</span> My bookings</a>
+  <a href="{% url 'messaging:inbox' %}" {% if active == 'messages' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">💬</span> Messages</a>
+  <a href="{% url 'client_portal:my_reviews' %}" {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">★</span> My reviews</a>
+  <a href="{% url 'catalog:gallery' %}"><span aria-hidden="true">📷</span> Gallery</a>
+{% endblock %}

@@ -1,0 +1,49 @@
+﻿{% extends "dashboard_base.html" %}
+
+{% comment %}
+  Owner portal shell.
+  Context: `active` (string) must be set by each view to highlight the current nav item.
+  Valid values: dashboard, bookings, calendar, services, portfolio, reviews, chatbot, branding.
+{% endcomment %}
+
+{% block role_label %}Owner{% endblock role_label %}
+{% block portal %}owner{% endblock %}
+
+{% block nav %}
+  <a href="{% url 'owner_portal:dashboard' %}"
+     {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}>
+    <span aria-hidden="true">▦</span> Overview
+  </a>
+  <a href="{% url 'owner_portal:booking_list' %}"
+     {% if active == 'bookings' %}class="active" aria-current="page"{% endif %}>
+    <span aria-hidden="true">📅</span> Bookings
+  </a>
+  <a href="{% url 'owner_portal:calendar' %}"
+     {% if active == 'calendar' %}class="active" aria-current="page"{% endif %}>
+    <span aria-hidden="true">🗓</span> Calendar
+  </a>
+  <a href="{% url 'owner_portal:service_list' %}"
+     {% if active == 'services' %}class="active" aria-current="page"{% endif %}>
+    <span aria-hidden="true">✿</span> Services
+  </a>
+  <a href="{% url 'owner_portal:portfolio_list' %}"
+     {% if active == 'portfolio' %}class="active" aria-current="page"{% endif %}>
+    <span aria-hidden="true">📷</span> Photos &amp; videos
+  </a>
+  <a href="{% url 'owner_portal:reviews' %}"
+     {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}>
+    <span aria-hidden="true">★</span> Reviews
+  </a>
+  <a href="{% url 'messaging:inbox' %}"
+     {% if active == 'messages' %}class="active" aria-current="page"{% endif %}>
+    <span aria-hidden="true">💬</span> Messages
+  </a>
+  <a href="{% url 'chatbot:manage' %}"
+     {% if active == 'chatbot' %}class="active" aria-current="page"{% endif %}>
+    <span aria-hidden="true">💬</span> Chatbot
+  </a>
+  <a href="{% url 'owner_portal:branding' %}"
+     {% if active == 'branding' %}class="active" aria-current="page"{% endif %}>
+    <span aria-hidden="true">⚙</span> Website settings
+  </a>
+{% endblock nav %}

@@ -1,0 +1,12 @@
+{% extends "client_portal/base.html" %}
+{% block page_title %}Review: {{ service.name }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px">
+  <h3>How was “{{ service.name }}”?</h3>
+  <form method="post">{% csrf_token %}
+    {% include "partials/form_fields.html" with form=form %}
+    <button class="btn btn-brand">Publish my review</button>
+    <a class="btn btn-ghost" href="{% url 'catalog:detail' service.pk %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

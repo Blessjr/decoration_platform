@@ -1,0 +1,102 @@
+﻿{% extends "owner_portal/base.html" %}
+{% load core_extras %}
+
+{% comment %}
+  Owner portal: booking list.
+
+  Context:
+    bookings  Iterable of Booking (select_related: client, service)
+    q         Current search text (string, may be empty)
+    status    Active status filter value (string, may be empty)
+    statuses  Iterable of (value, label) pairs for the filter tabs
+    counts    Mapping of status value -> number of bookings
+    total     Total number of bookings (all statuses)
+
+  Filters used: core_extras.get_item
+{% endcomment %}
+
+{% block page_title %}Bookings{% endblock page_title %}
+
+{% block content %}
+
+{# ── Search ─────────────────────────────────────────────────────────── #}
+<form class="searchbar" method="get" role="search">
+  <label for="booking-search" class="visually-hidden">Search bookings</label>
+  <input type="search" id="booking-search" name="q" value="{{ q }}"
+         placeholder="Search client, service or place…">
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  <button type="submit" class="btn">Search</button>
+</form>
+
+{# ── Status filters ─────────────────────────────────────────────────── #}
+<nav class="filters" aria-label="Filter bookings by status">
+  <a href="{% url 'owner_portal:booking_list' %}"
+     {% if not status %}class="on" aria-current="page"{% endif %}>
+    All ({{ total }})
+  </a>
+  {% for value, label in statuses %}
+    <a href="?status={{ value|urlencode }}"
+       {% if status == value %}class="on" aria-current="page"{% endif %}>
+      {{ label }} ({{ counts|get_item:value }})
+    </a>
+  {% endfor %}
+</nav>
+
+{# ── Booking cards ──────────────────────────────────────────────────── #}
+<div class="grid g2">
+  {% for booking in bookings %}
+    <article class="bcard">
+      <div class="top">
+        <div class="row">
+          <div class="avatar" aria-hidden="true">{{ booking.client.initial }}</div>
+          <div>
+            <div class="name">{{ booking.client.display_name }}</div>
+            <span class="small muted">
+              {{ booking.client.email }}{% if booking.contact_phone %} · {{ booking.contact_phone }}{% endif %}
+            </span>
+          </div>
+        </div>
+        {% include "partials/booking_badge.html" %}
+      </div>
+
+      <dl class="body">
+        <div>
+          <dt class="k">Service</dt>
+          <dd class="v">{{ booking.service.name }}</dd>
+        </div>
+        <div>
+          <dt class="k">Event date</dt>
+          <dd class="v">
+            <time datetime="{{ booking.event_date|date:'Y-m-d' }}">{{ booking.event_date|date:"D, M d, Y" }}</time>
+            {% if booking.event_time %}· {{ booking.event_time|time:"g:i A" }}{% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt class="k">Location</dt>
+          <dd class="v">{{ booking.event_location }}</dd>
+        </div>
+        <div>
+          <dt class="k">Received</dt>
+          <dd class="v">
+            <time datetime="{{ booking.created_at|date:'c' }}">{{ booking.created_at|date:"M d, Y, g:i A" }}</time>
+          </dd>
+        </div>
+      </dl>
+
+      <div class="foot">
+        <a class="btn btn-soft btn-sm"
+           href="{% url 'owner_portal:booking_detail' booking.pk %}"
+           aria-label="{% if booking.status == 'PENDING' %}Review and answer{% else %}Open{% endif %} booking {{ booking.reference }}">
+          {% if booking.status == 'PENDING' %}Review &amp; answer{% else %}Open{% endif %}
+        </a>
+      </div>
+    </article>
+  {% empty %}
+    <div class="empty card col-full" role="status">
+      <div class="big" aria-hidden="true">📭</div>
+      No bookings found.
+    </div>
+  {% endfor %}
+</div>
+{% include "partials/pagination.html" with page_obj=bookings querystring_prefix=querystring_prefix %}
+{% endblock content %}

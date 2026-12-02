@@ -1,0 +1,22 @@
+﻿{% extends "client_portal/base.html" %}{% load core_extras %}
+{% block page_title %}Book a service{% endblock %}
+{% block content %}
+<div class="grid g2" style="align-items:start">
+  <div class="card" style="grid-column:span 1">
+    <h3>Your project &amp; event details</h3>
+    <form method="post">{% csrf_token %}
+      {% include "partials/form_fields.html" with form=form %}
+      <button class="btn btn-brand btn-block">Send booking request</button>
+      <p class="small muted center" style="margin-top:.75rem">The owner will accept or decline your request. You'll be notified in your dashboard.</p>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Selected service</h3>
+    {% if service.cover_image %}<img src="{{ service.cover_image.url }}" alt="" style="border-radius:12px;margin-bottom:.8rem">{% endif %}
+    <strong>{{ service.name }}</strong>
+    <p class="muted small">{{ service.short_description|default:service.description|truncatechars:160 }}</p>
+    <div style="font-weight:700;color:var(--brand-dark)">{% if service.starting_price is not None %}From {{ service.starting_price|money }}{% else %}Price on request{% endif %}</div>
+    <p class="small"><a href="{% url 'catalog:detail' service.pk %}">View full details</a> · <a href="{% url 'catalog:services' %}">Choose another</a></p>
+  </div>
+</div>
+{% endblock %}

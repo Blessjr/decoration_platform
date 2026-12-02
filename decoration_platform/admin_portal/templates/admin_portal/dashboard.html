@@ -1,0 +1,46 @@
+﻿{% extends "admin_portal/base.html" %}
+{% block page_title %}Platform overview{% endblock %}
+{% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'admin_portal:user_create' %}">+ Create account</a>{% endblock %}
+{% block content %}
+<div class="grid g4">
+  <div class="stat hl"><div class="ico">👥</div><div><div class="num">{{ user_counts.clients }}</div><div class="lbl">Clients</div></div></div>
+  <div class="stat"><div class="ico">🧑‍🎨</div><div><div class="num">{{ user_counts.owners }}</div><div class="lbl">Owners</div></div></div>
+  <div class="stat"><div class="ico">🛡</div><div><div class="num">{{ user_counts.admins }}</div><div class="lbl">Admins</div></div></div>
+  <div class="stat"><div class="ico">🚫</div><div><div class="num">{{ user_counts.inactive }}</div><div class="lbl">Deactivated</div></div></div>
+</div>
+<div class="grid g4" style="margin-top:1.25rem">
+  <div class="stat"><div class="ico">📅</div><div><div class="num">{{ booking_counts.total }}</div><div class="lbl">Bookings total</div></div></div>
+  <div class="stat"><div class="ico">⏳</div><div><div class="num">{{ booking_counts.pending }}</div><div class="lbl">Pending</div></div></div>
+  <div class="stat"><div class="ico">📈</div><div><div class="num">{{ booking_counts.last30 }}</div><div class="lbl">Last 30 days</div></div></div>
+  <div class="stat"><div class="ico">🎉</div><div><div class="num">{{ booking_counts.completed }}</div><div class="lbl">Completed</div></div></div>
+</div>
+
+<div class="grid g2" style="margin-top:1.25rem">
+  <div class="card">
+    <div class="card-head"><h3>Newest accounts</h3><a class="small" href="{% url 'admin_portal:user_list' %}">Manage</a></div>
+    {% for u in recent_users %}<div class="list-row"><div class="avatar">{{ u.initial }}</div><div class="grow"><strong>{{ u.display_name }}</strong><span class="small muted">{{ u.email|default:u.username }}</span></div><span class="badge info">{{ u.get_role_display }}</span></div>{% endfor %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Latest bookings</h3><a class="small" href="{% url 'admin_portal:booking_list' %}">View all</a></div>
+    {% for b in recent_bookings %}<div class="list-row"><div class="grow"><strong>{{ b.service.name }}</strong><span class="small muted">{{ b.client.display_name }} · {{ b.event_date|date:"M d, Y" }}</span></div>{% include "partials/booking_badge.html" %}</div>
+    {% empty %}<div class="empty">No bookings yet.</div>{% endfor %}
+  </div>
+  <div class="card">
+    <h3>Content</h3>
+    <div class="grid g4" style="gap:.75rem">
+      <div><div class="num" style="font-family:var(--serif);font-size:1.6rem">{{ content.services }}</div><div class="small muted">Services</div></div>
+      <div><div class="num" style="font-family:var(--serif);font-size:1.6rem">{{ content.portfolio }}</div><div class="small muted">Media items</div></div>
+      <div><div class="num" style="font-family:var(--serif);font-size:1.6rem">{{ content.reviews }}</div><div class="small muted">Reviews ({{ content.hidden_reviews }} hidden)</div></div>
+      <div><div class="num" style="font-family:var(--serif);font-size:1.6rem">{{ content.chats }}</div><div class="small muted">Chats ({{ content.chat_messages }} msgs)</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Admin tools</h3>
+    <div class="row">
+      <a class="btn btn-soft btn-sm" href="{% url 'admin_portal:review_list' %}">Moderate reviews</a>
+      <a class="btn btn-soft btn-sm" href="{% url 'chatbot:conversations' %}">Chat conversations</a>
+      <a class="btn btn-soft btn-sm" href="{% url 'chatbot:manage' %}">Chatbot FAQs</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

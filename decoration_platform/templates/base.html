@@ -1,0 +1,173 @@
+﻿{% load static core_extras %}<!doctype html>
+{% comment %}
+  Public site layout (also the parent of the dashboard layouts).
+
+  Accessibility: WCAG 2.2 AA / Section 508 — skip link, landmarks, aria-current,
+  visible focus, lang, sufficient contrast, responsive, reduced-motion.
+
+  Context:  site (SiteSettings), user, messages, currency_*
+  Blocks:   title, meta_description, head, body, content, scripts
+{% endcomment %}
+<html lang="en-US" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}{{ site.site_name }}{% endblock %} · {{ site.site_name }}</title>
+  <meta name="description" content="{% block meta_description %}{{ site.tagline }}{% endblock %}">
+  <meta name="robots" content="{% block robots %}index, follow{% endblock %}">
+
+  {# Open Graph / social sharing #}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ site.site_name }}">
+  <meta property="og:title" content="{% block og_title %}{{ site.site_name }}{% endblock %}">
+  <meta property="og:description" content="{{ site.tagline }}">
+  <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  {% if site.hero_image %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ site.hero_image.url }}">{% endif %}
+  <meta name="twitter:card" content="summary_large_image">
+
+  {% if site.favicon %}<link rel="icon" href="{{ site.favicon.url }}">
+  {% elif site.logo %}<link rel="icon" href="{{ site.logo.url }}">
+  {% else %}<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%BF%3C/text%3E%3C/svg%3E">{% endif %}
+  {% if site.logo %}<link rel="apple-touch-icon" href="{{ site.logo.url }}">{% endif %}
+
+  {% if site.brand_color_safe %}
+    <meta name="theme-color" content="{{ site.brand_color_safe }}">
+    <style>:root { --brand: {{ site.brand_color_safe }}; --brand-contrast: {{ site.brand_contrast }}; }</style>
+  {% endif %}
+  <script>document.documentElement.classList.remove('no-js');document.documentElement.classList.add('js');</script>
+
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body data-portal="{% block portal %}public{% endblock %}">
+<noscript><p class="noscript-notice">This site needs JavaScript for the mobile menu and chat assistant. Core pages still work.</p></noscript>
+{% block body %}
+
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header" role="banner">
+    <div class="container">
+      <a class="brand" href="{% url 'core:home' %}">
+        {% if site.logo %}
+          <img src="{{ site.logo.url }}" alt="" width="42" height="42">
+        {% else %}
+          <span class="mark" aria-hidden="true">✿</span>
+        {% endif %}
+        <span class="brand-name">{{ site.site_name }}</span>
+      </a>
+
+      <button type="button" class="nav-toggle" aria-label="Menu" aria-controls="site-nav" aria-expanded="false">
+        <span class="nav-toggle__bar" aria-hidden="true"></span>
+        <span class="visually-hidden">Toggle navigation</span>
+      </button>
+
+      <nav class="nav" id="site-nav" aria-label="Main">
+        {% with current=request.resolver_match.url_name %}
+        <a href="{% url 'core:home' %}"{% if current == 'home' %} aria-current="page"{% endif %}>Home</a>
+        <a href="{% url 'catalog:services' %}"{% if current == 'services' or current == 'detail' %} aria-current="page"{% endif %}>Services</a>
+        <a href="{% url 'catalog:gallery' %}"{% if current == 'gallery' %} aria-current="page"{% endif %}>Gallery</a>
+        <a href="{% url 'core:reviews' %}"{% if current == 'reviews' %} aria-current="page"{% endif %}>Reviews</a>
+        <a href="{% url 'core:about' %}"{% if current == 'about' %} aria-current="page"{% endif %}>About</a>
+        <a href="{% url 'core:contact' %}"{% if current == 'contact' %} aria-current="page"{% endif %}>Contact</a>
+        {% endwith %}
+        {% if user.is_authenticated %}
+          <a class="btn btn-brand btn-sm nav-cta" href="{% url 'accounts:dashboard' %}">My dashboard</a>
+        {% else %}
+          <span class="nav-auth">
+            <a class="nav-link" href="{% url 'accounts:login' %}">Log in</a>
+            <a class="btn btn-brand btn-sm nav-cta" href="{% url 'accounts:register' %}">Sign up</a>
+          </span>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    {% if messages %}
+      <div class="container messages-wrap">{% include "partials/messages.html" %}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer" role="contentinfo">
+    <div class="container">
+      <div class="footer-grid">
+
+        <div>
+          <p class="footer-brand">{{ site.site_name }}</p>
+          <p>{{ site.tagline }}</p>
+          {% if site.facebook_url or site.instagram_url or site.tiktok_url %}
+            <ul class="social">
+              {% if site.facebook_url %}
+                <li><a href="{{ site.facebook_url }}" target="_blank" rel="noopener noreferrer">Facebook<span class="visually-hidden"> (opens in a new tab)</span></a></li>
+              {% endif %}
+              {% if site.instagram_url %}
+                <li><a href="{{ site.instagram_url }}" target="_blank" rel="noopener noreferrer">Instagram<span class="visually-hidden"> (opens in a new tab)</span></a></li>
+              {% endif %}
+              {% if site.tiktok_url %}
+                <li><a href="{{ site.tiktok_url }}" target="_blank" rel="noopener noreferrer">TikTok<span class="visually-hidden"> (opens in a new tab)</span></a></li>
+              {% endif %}
+            </ul>
+          {% endif %}
+        </div>
+
+        <nav class="footer-nav" aria-label="Explore">
+          <p class="footer-heading">Explore</p>
+          <ul class="footer-links">
+            <li><a href="{% url 'catalog:services' %}">Services</a></li>
+            <li><a href="{% url 'catalog:gallery' %}">Gallery</a></li>
+            <li><a href="{% url 'core:reviews' %}">Customer reviews</a></li>
+            <li><a href="{% url 'core:about' %}">About us</a></li>
+            <li><a href="{% url 'core:contact' %}">Contact</a></li>
+          </ul>
+        </nav>
+
+        <nav class="footer-nav" aria-label="Your account">
+          <p class="footer-heading">Your account</p>
+          <ul class="footer-links">
+            {% if user.is_authenticated %}
+              <li><a href="{% url 'accounts:dashboard' %}">My dashboard</a></li>
+              <li><a href="{% url 'core:notifications' %}">Notifications</a></li>
+              <li><a href="{% url 'accounts:profile' %}">My profile</a></li>
+            {% else %}
+              <li><a href="{% url 'accounts:login' %}">Log in</a></li>
+              <li><a href="{% url 'accounts:register' %}">Create a free account</a></li>
+            {% endif %}
+            <li><a href="{% url 'catalog:services' %}">Book a service</a></li>
+          </ul>
+        </nav>
+
+        <div class="footer-contact">
+          <p class="footer-heading">Contact</p>
+          <address>
+            {% if site.contact_phone %}<a class="footer-link-line" href="{{ site.contact_phone|phone_href }}"><span aria-hidden="true">📞</span> <span>{{ site.contact_phone }}</span></a>{% endif %}
+            {% if site.contact_email %}<a class="footer-link-line" href="mailto:{{ site.contact_email }}"><span aria-hidden="true">✉️</span> <span>{{ site.contact_email }}</span></a>{% endif %}
+            {% if site.address %}<span class="footer-link-line"><span aria-hidden="true">📍</span> <span>{{ site.address }}</span></span>{% endif %}
+          </address>
+          {% if site.whatsapp %}
+            <a class="btn btn-brand btn-sm" target="_blank" rel="noopener noreferrer"
+               href="{{ site.whatsapp|whatsapp_href }}">
+              <span aria-hidden="true">💬</span> WhatsApp us<span class="visually-hidden"> (opens in a new tab)</span>
+            </a>
+          {% endif %}
+        </div>
+
+      </div>
+      <div class="copy">
+        <span>© {% now "Y" %} {{ site.site_name }}. All rights reserved.</span>
+        <nav class="copy-nav" aria-label="Legal">
+          <a href="{% url 'core:privacy' %}">Privacy Policy</a>
+          <a href="{% url 'core:terms' %}">Terms of Service</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+{% endblock body %}
+
+  {% include "chatbot/widget.html" %}
+  <script src="{% static 'js/site.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

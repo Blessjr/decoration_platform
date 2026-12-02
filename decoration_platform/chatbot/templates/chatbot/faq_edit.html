@@ -1,0 +1,10 @@
+{% extends base_template %}
+{% block page_title %}Edit FAQ{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px">
+  <form method="post">{% csrf_token %}
+    {% include "partials/form_fields.html" with form=form %}
+    <div class="row"><button class="btn btn-brand">Save</button><a class="btn btn-ghost" href="{% url 'chatbot:manage' %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

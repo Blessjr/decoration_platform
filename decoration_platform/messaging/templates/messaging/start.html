@@ -1,0 +1,38 @@
+{% extends base_template %}
+{% block page_title %}New message{% endblock %}
+{% block content %}
+<div class="card card--medium">
+  <h2 style="margin-bottom:1rem">Start a conversation</h2>
+  <form method="post">{% csrf_token %}
+    {% if is_staff %}
+    <div class="form-field">
+      <label for="msg-client">Client</label>
+      <select id="msg-client" name="client">
+        <option value="">Choose a client…</option>
+        {% for cl in clients %}<option value="{{ cl.pk }}">{{ cl.display_name }} (@{{ cl.username }})</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+
+    <div class="form-field">
+      <label for="msg-subject">Subject</label>
+      <input type="text" id="msg-subject" name="subject" maxlength="200" placeholder="What's this about?">
+    </div>
+
+    <div class="form-field">
+      <label for="msg-booking">Attach a booking (optional)</label>
+      <select id="msg-booking" name="booking">
+        <option value="">No booking</option>
+        {% for b in bookings %}<option value="{{ b.pk }}">{{ b.reference }} · {{ b.service.name }}{% if is_staff %} · {{ b.client.display_name }}{% endif %}</option>{% endfor %}
+      </select>
+    </div>
+
+    <div class="form-field">
+      <label for="msg-body">Your message</label>
+      <textarea id="msg-body" name="body" rows="4" required maxlength="5000" placeholder="Type your message…"></textarea>
+    </div>
+
+    <button class="btn btn-brand">Send message</button>
+  </form>
+</div>
+{% endblock %}

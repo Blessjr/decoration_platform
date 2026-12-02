@@ -1,0 +1,11 @@
+{% load core_extras %}
+<article class="review-card">
+  {% stars r.rating %}
+  <p class="review-text" style="margin-top:.5rem">{{ r.comment|linebreaksbr }}</p>
+  <div class="who">
+    <span class="avatar" aria-hidden="true">{{ r.client.initial }}</span>
+    <span><strong>{{ r.client.display_name }}</strong>{% if r.is_verified %} <span class="badge ok">Verified booking</span>{% endif %}<br>
+      <span class="small muted">{{ r.service.name }} · {{ r.created_at|date:"M Y" }}</span></span>
+  </div>
+  {% if r.owner_reply %}<div class="reply"><strong>Reply from {{ site.site_name }}:</strong> {{ r.owner_reply }}</div>{% endif %}
+</article>

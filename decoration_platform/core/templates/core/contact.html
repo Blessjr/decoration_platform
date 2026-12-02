@@ -1,0 +1,24 @@
+﻿{% extends "base.html" %}{% load core_extras %}
+{% block title %}Contact{% endblock %}
+{% block meta_description %}Get in touch with us about your event decoration.{% endblock %}
+{% block content %}
+<div class="container page" style="max-width:880px">
+  <div class="page-title"><div class="eyebrow">Get in touch</div><h1>Contact us</h1></div>
+  <div class="grid g2">
+    <section class="card stack" aria-labelledby="contact-details-title">
+      <h2 id="contact-details-title">Details</h2>
+      {% if site.contact_phone %}<p><span aria-hidden="true">📞</span> <a href="{{ site.contact_phone|phone_href }}">{{ site.contact_phone }}</a></p>{% endif %}
+      {% if site.contact_email %}<p><span aria-hidden="true">✉️</span> <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a></p>{% endif %}
+      {% if site.address %}<p><span aria-hidden="true">📍</span> {{ site.address }}</p>{% endif %}
+      {% if site.whatsapp %}<a class="btn btn-brand" target="_blank" rel="noopener noreferrer" href="{{ site.whatsapp|whatsapp_href }}"><span aria-hidden="true">💬</span> Chat on WhatsApp<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+      {% if not site.contact_phone and not site.contact_email and not site.address and not site.whatsapp %}<p class="muted">Contact details have not been added yet.</p>{% endif %}
+    </section>
+    <section class="card stack" aria-labelledby="book-title">
+      <h2 id="book-title">Quickest way to book</h2>
+      <p>Pick a service and send a booking request — we accept or decline from our dashboard and you get notified.</p>
+      <a class="btn" href="{% url 'catalog:services' %}">Choose a service</a>
+      <p class="small muted">Questions first? Use the chat assistant in the corner <span aria-hidden="true">💬</span></p>
+    </section>
+  </div>
+</div>
+{% endblock %}

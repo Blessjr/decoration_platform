@@ -1,0 +1,78 @@
+﻿{% extends "owner_portal/base.html" %}
+
+{% comment %}
+  Owner portal: monthly booking calendar.
+
+  Context:
+    month_label  Display name of the month, e.g. "November 2026"
+    prev, next   date objects (year, month) for the navigation links
+    weeks        List of weeks (Monday first); each week is a list of 7 cells.
+                 Cell: {day, today (bool), events (iterable of Booking)}
+                 Cells outside the month have day = None.
+{% endcomment %}
+
+{% block page_title %}Calendar{% endblock page_title %}
+
+{% block content %}
+<section class="card" aria-labelledby="calendar-title">
+
+  <div class="card-head">
+    <div class="row">
+      <a class="btn btn-ghost btn-sm" rel="prev"
+         href="?y={{ prev.year }}&amp;m={{ prev.month }}"
+         aria-label="Previous month"><span aria-hidden="true">←</span></a>
+      <h3 id="calendar-title">{{ month_label }}</h3>
+      <a class="btn btn-ghost btn-sm" rel="next"
+         href="?y={{ next.year }}&amp;m={{ next.month }}"
+         aria-label="Next month"><span aria-hidden="true">→</span></a>
+    </div>
+
+    <div class="legend">
+      <span><i class="pending" aria-hidden="true"></i>Pending</span>
+      <span><i class="accepted" aria-hidden="true"></i>Accepted</span>
+      <span><i class="completed" aria-hidden="true"></i>Completed</span>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="cal">
+      <caption class="visually-hidden">Bookings for {{ month_label }}</caption>
+      <thead>
+        <tr>
+          <th scope="col"><abbr title="Monday">Mon</abbr></th>
+          <th scope="col"><abbr title="Tuesday">Tue</abbr></th>
+          <th scope="col"><abbr title="Wednesday">Wed</abbr></th>
+          <th scope="col"><abbr title="Thursday">Thu</abbr></th>
+          <th scope="col"><abbr title="Friday">Fri</abbr></th>
+          <th scope="col"><abbr title="Saturday">Sat</abbr></th>
+          <th scope="col"><abbr title="Sunday">Sun</abbr></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for week in weeks %}
+          <tr>
+            {% for cell in week %}
+              {% if cell.day %}
+                <td{% if cell.today %} class="today" aria-current="date"{% endif %}>
+                  <div class="d">{{ cell.day }}</div>
+                  {% for b in cell.events %}
+                    <a class="ev {{ b.status }}"
+                       href="{% url 'owner_portal:booking_detail' b.pk %}"
+                       title="{{ b.service.name }} — {{ b.client.display_name }} ({{ b.get_status_display }})">
+                      {{ b.event_time|time:"g:i A"|default:"•" }} {{ b.service.name }}
+                      <span class="visually-hidden">, {{ b.client.display_name }}, {{ b.get_status_display }}</span>
+                    </a>
+                  {% endfor %}
+                </td>
+              {% else %}
+                <td class="blank"></td>
+              {% endif %}
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</section>
+{% endblock content %}

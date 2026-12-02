@@ -1,0 +1,19 @@
+﻿{% extends "admin_portal/base.html" %}{% load core_extras %}
+{% block page_title %}All bookings{% endblock %}
+{% block content %}
+<div class="filters" aria-label="Filter by status">
+  <a href="{% url 'admin_portal:booking_list' %}" class="{% if not status %}on{% endif %}">All</a>
+  {% for value, label in statuses %}<a href="?status={{ value }}" class="{% if status == value %}on{% endif %}">{{ label }}</a>{% endfor %}
+</div>
+<div class="card"><div class="table-wrap"><table class="table">
+  <caption class="visually-hidden">All bookings</caption>
+  <thead><tr><th scope="col">Ref</th><th scope="col">Client</th><th scope="col">Service</th><th scope="col">Event date</th><th scope="col">Location</th><th scope="col">Price</th><th scope="col">Status</th></tr></thead>
+  <tbody>
+  {% for booking in bookings %}
+    <tr><td>{{ booking.reference }}</td><td>{{ booking.client.display_name }}</td><td>{{ booking.service.name }}</td><td>{{ booking.event_date|date:"M d, Y" }}</td><td>{{ booking.event_location }}</td>
+      <td>{% if booking.quoted_price is not None %}{{ booking.quoted_price|money }}{% else %}—{% endif %}</td><td>{% include "partials/booking_badge.html" %}</td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">No bookings.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% include "partials/pagination.html" with page_obj=bookings querystring_prefix=querystring_prefix %}
+{% endblock %}

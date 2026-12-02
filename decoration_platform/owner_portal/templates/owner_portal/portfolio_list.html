@@ -1,0 +1,105 @@
+﻿{% extends "owner_portal/base.html" %}
+
+{% comment %}
+  Owner portal: portfolio (photos, videos and snapshots).
+
+  Context:
+    form   Upload form for a new item
+    items  PortfolioItem queryset (already filtered by `kind`)
+    types  Iterable of (value, label) pairs for the type filter
+    kind   Active type filter value (string, may be empty)
+
+  PortfolioItem fields used: title, media_type, is_video, is_published,
+  embed_url, media_file, thumbnail
+{% endcomment %}
+
+{% block page_title %}Photos, videos &amp; snapshots{% endblock page_title %}
+
+{% block content %}
+<div class="grid grid--detail">
+
+  {# ── Left column: publish a new item ────────────────────────────── #}
+  <section class="card" aria-labelledby="publish-title">
+    <h3 id="publish-title"><span aria-hidden="true">📣</span> Publish something new</h3>
+    <p class="small muted">
+      Post finished work, videos, or snapshots of you working. Everything published appears
+      instantly on your public gallery and home page — free publicity.
+    </p>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" with form=form %}
+      <button type="submit" class="btn btn-brand btn-block">Publish</button>
+    </form>
+  </section>
+
+  {# ── Right column: filters and gallery ──────────────────────────── #}
+  <div>
+    <nav class="filters" aria-label="Filter by media type">
+      <a href="{% url 'owner_portal:portfolio_list' %}"
+         {% if not kind %}class="on" aria-current="page"{% endif %}>All</a>
+      {% for value, label in types %}
+        <a href="?type={{ value|urlencode }}"
+           {% if kind == value %}class="on" aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="grid grid--gallery">
+      {% for item in items %}
+        <article class="card flat card--compact">
+
+          <div class="media">
+            {% if item.is_video %}
+              {% if item.embed_url %}
+                <iframe src="{{ item.embed_url }}" title="{{ item.title }}"
+                        loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+              {% elif item.media_file %}
+                <video controls preload="metadata"
+                       {% if item.thumbnail %}poster="{{ item.thumbnail.url }}"{% endif %}>
+                  <source src="{{ item.media_file.url }}">
+                  Your browser does not support embedded video.
+                </video>
+              {% endif %}
+            {% elif item.media_file %}
+              <img src="{{ item.media_file.url }}" alt="{{ item.title }}" loading="lazy">
+            {% endif %}
+          </div>
+
+          <strong>{{ item.title }}</strong>
+          <div class="row small meta">
+            <span class="badge info">{{ item.get_media_type_display|truncatechars:16 }}</span>
+            {% if item.is_published %}
+              <span class="badge ok">Public</span>
+            {% else %}
+              <span class="badge muted">Hidden</span>
+            {% endif %}
+          </div>
+
+          <div class="row">
+            <a class="btn btn-soft btn-sm" href="{% url 'owner_portal:portfolio_edit' item.pk %}"
+               aria-label="Edit {{ item.title }}">Edit</a>
+
+            <form method="post" action="{% url 'owner_portal:portfolio_toggle' item.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-ghost btn-sm"
+                      aria-label="{% if item.is_published %}Hide{% else %}Publish{% endif %} {{ item.title }}">
+                {% if item.is_published %}Hide{% else %}Publish{% endif %}
+              </button>
+            </form>
+
+            <form method="post" action="{% url 'owner_portal:portfolio_delete' item.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-ghost btn-sm"
+                      aria-label="Delete {{ item.title }}"
+                      data-confirm="Delete this item permanently?">
+                <span aria-hidden="true">🗑</span>
+              </button>
+            </form>
+          </div>
+
+        </article>
+      {% empty %}
+        <div class="empty card col-full" role="status">
+          <div class="big" aria-hidden="true">📷</div>
+          Nothing published yet.
+        </div>
+      {% endfor %}</div>{% include "partials/pagination.html" with page_obj=items querystring_prefix=querystring_prefix %}</div></div>{% endblock content %}

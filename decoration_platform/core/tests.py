@@ -1,0 +1,170 @@
+﻿"""Smoke tests: every page renders for the right role, and the three dashboards are isolated."""
+from datetime import timedelta
+import io
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
+import tempfile
+
+from accounts.models import User
+from bookings.models import Booking, Review
+from catalog.models import PortfolioItem, Service, ServiceCategory
+from chatbot.models import FAQ
+
+MEDIA = tempfile.mkdtemp()
+
+
+def png_file(name="x.png"):
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 20), "red").save(buf, "PNG")
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class BaseCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.client_user = User.objects.create_user("cli", password="pw12345!x", role="CLIENT", first_name="Cli", email="c@x.com")
+        cls.owner = User.objects.create_user("own", password="pw12345!x", role="OWNER", first_name="Own", email="o@x.com")
+        cls.admin = User.objects.create_user("adm", password="pw12345!x", role="ADMIN")
+        cls.cat = ServiceCategory.objects.create(name="Weddings")
+        cls.service = Service.objects.create(name="Hall Deco", category=cls.cat, description="Nice", starting_price=1000)
+        cls.booking = Booking.objects.create(client=cls.client_user, service=cls.service,
+                                             event_date=timezone.localdate() + timedelta(days=5), event_location="Yaoundé")
+        FAQ.objects.create(question="Do you travel?", answer="Yes we travel.")
+
+    def login(self, user):
+        self.client.force_login(user)
+
+
+class SmokeTests(BaseCase):
+    def test_public_pages(self):
+        for name, args in [("core:home", []), ("core:about", []), ("core:contact", []), ("core:reviews", []),
+                           ("catalog:services", []), ("catalog:gallery", []), ("catalog:detail", [self.service.pk]),
+                           ("accounts:login", []), ("accounts:register", [])]:
+            r = self.client.get(reverse(name, args=args))
+            self.assertEqual(r.status_code, 200, name)
+
+    def test_client_pages(self):
+        self.login(self.client_user)
+        for name, args in [("client_portal:dashboard", []), ("client_portal:booking_list", []),
+                           ("client_portal:booking_detail", [self.booking.pk]),
+                           ("client_portal:booking_create", [self.service.pk]), ("client_portal:my_reviews", []),
+                           ("client_portal:review_create", [self.service.pk]), ("core:notifications", []),
+                           ("accounts:profile", [])]:
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
+
+    def test_owner_pages(self):
+        self.login(self.owner)
+        for name, args in [("owner_portal:dashboard", []), ("owner_portal:booking_list", []),
+                           ("owner_portal:booking_detail", [self.booking.pk]), ("owner_portal:calendar", []),
+                           ("owner_portal:service_list", []), ("owner_portal:service_create", []),
+                           ("owner_portal:service_edit", [self.service.pk]), ("owner_portal:portfolio_list", []),
+                           ("owner_portal:reviews", []), ("owner_portal:branding", []),
+                           ("chatbot:manage", []), ("chatbot:conversations", []), ("core:notifications", []),
+                           ("accounts:profile", [])]:
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
+
+    def test_admin_pages(self):
+        self.login(self.admin)
+        for name, args in [("admin_portal:dashboard", []), ("admin_portal:user_list", []),
+                           ("admin_portal:user_create", []), ("admin_portal:booking_list", []),
+                           ("admin_portal:review_list", []), ("chatbot:manage", []), ("core:notifications", []),
+                           ("accounts:profile", [])]:
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
+
+
+class IsolationTests(BaseCase):
+    def test_anonymous_redirected_to_login(self):
+        for name in ["client_portal:dashboard", "owner_portal:dashboard", "admin_portal:dashboard"]:
+            r = self.client.get(reverse(name))
+            self.assertEqual(r.status_code, 302)
+            self.assertIn("/accounts/login/", r["Location"])
+
+    def test_client_cannot_enter_owner_or_admin(self):
+        self.login(self.client_user)
+        for name in ["owner_portal:dashboard", "owner_portal:branding", "admin_portal:dashboard", "chatbot:manage"]:
+            self.assertEqual(self.client.get(reverse(name)).status_code, 302, name)
+
+    def test_owner_cannot_enter_admin_or_client(self):
+        self.login(self.owner)
+        self.assertEqual(self.client.get(reverse("admin_portal:dashboard")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("client_portal:dashboard")).status_code, 302)
+
+    def test_login_redirects_each_role_to_own_dashboard(self):
+        for user, target in [(self.client_user, "client_portal:dashboard"), (self.owner, "owner_portal:dashboard"),
+                             (self.admin, "admin_portal:dashboard")]:
+            self.login(user)
+            r = self.client.get(reverse("accounts:dashboard"))
+            self.assertRedirects(r, reverse(target), fetch_redirect_response=False)
+
+    def test_public_signup_only_creates_client(self):
+        self.client.post(reverse("accounts:register"), {
+            "username": "newbie", "first_name": "N", "last_name": "B", "email": "n@x.com",
+            "password1": "Str0ng!pass99", "password2": "Str0ng!pass99", "role": "OWNER", "is_superuser": "on", "agree_terms": "on"})
+        u = User.objects.get(username="newbie")
+        self.assertEqual(u.role, "CLIENT")
+        self.assertFalse(u.is_superuser)
+
+    def test_owner_actions_need_post_and_owner_role(self):
+        self.login(self.client_user)
+        r = self.client.post(reverse("owner_portal:booking_decide", args=[self.booking.pk]), {"action": "accept"})
+        self.assertEqual(r.status_code, 302)
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.status, "PENDING")
+
+
+class BrandingTests(BaseCase):
+    def test_owner_changes_name_color_and_logo(self):
+        self.login(self.owner)
+        data = {"site_name": "Royal Touch", "tagline": "Luxury events", "brand_color": "#112233",
+                "about_text": "About", "chatbot_enabled": "on", "chatbot_welcome": "Hi!", "logo": png_file("logo.png")}
+        r = self.client.post(reverse("owner_portal:branding"), data)
+        self.assertEqual(r.status_code, 302)
+        home = self.client.get(reverse("core:home")).content.decode()
+        self.assertIn("Royal Touch", home)
+        self.assertIn("#112233", home)
+        self.assertIn("branding/logo", home)
+
+    def test_invalid_color_rejected(self):
+        self.login(self.owner)
+        r = self.client.post(reverse("owner_portal:branding"), {"site_name": "X", "brand_color": "red", "about_text": "a",
+                                                                "chatbot_welcome": "Hi"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "hex color")
+
+    def test_client_cannot_change_branding(self):
+        self.login(self.client_user)
+        self.client.post(reverse("owner_portal:branding"), {"site_name": "Hacked", "brand_color": "#000000",
+                                                            "about_text": "a", "chatbot_welcome": "Hi"})
+        self.assertNotIn("Hacked", self.client.get(reverse("core:home")).content.decode())
+
+
+class PortfolioTests(BaseCase):
+    def test_owner_publishes_photo_snapshot_and_video_link(self):
+        self.login(self.owner)
+        url = reverse("owner_portal:portfolio_list")
+        r = self.client.post(url, {"title": "Wedding", "media_type": "IMAGE", "media_file": png_file("a.png"), "is_published": "on"})
+        self.assertEqual(r.status_code, 302)
+        self.client.post(url, {"title": "At work", "media_type": "SNAPSHOT", "media_file": png_file("b.png"), "is_published": "on"})
+        self.client.post(url, {"title": "Reel", "media_type": "VIDEO", "video_url": "https://youtu.be/dQw4w9WgXcQ", "is_published": "on"})
+        self.assertEqual(PortfolioItem.objects.count(), 3)
+        gallery = self.client.get(reverse("catalog:gallery")).content.decode()
+        self.assertIn("Wedding", gallery)
+        self.assertIn("youtube.com/embed/dQw4w9WgXcQ", gallery)
+
+    def test_fake_image_and_wrong_extension_rejected(self):
+        self.login(self.owner)
+        url = reverse("owner_portal:portfolio_list")
+        bad = SimpleUploadedFile("evil.png", b"not an image", content_type="image/png")
+        self.client.post(url, {"title": "Bad", "media_type": "IMAGE", "media_file": bad, "is_published": "on"})
+        exe = SimpleUploadedFile("run.exe", b"MZ", content_type="application/octet-stream")
+        self.client.post(url, {"title": "Exe", "media_type": "IMAGE", "media_file": exe, "is_published": "on"})
+        self.assertEqual(PortfolioItem.objects.count(), 0)
+
+    def test_hidden_item_not_public(self):
+        PortfolioItem.objects.create(title="Secret", media_type="IMAGE", is_published=False)
+        self.assertNotIn("Secret", self.client.get(reverse("catalog:gallery")).content.decode())

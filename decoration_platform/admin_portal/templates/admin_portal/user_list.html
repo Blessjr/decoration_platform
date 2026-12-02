@@ -1,0 +1,41 @@
+﻿{% extends "admin_portal/base.html" %}
+{% block page_title %}Users &amp; roles{% endblock %}
+{% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'admin_portal:user_create' %}"><span aria-hidden="true">+</span> Create account</a>{% endblock %}
+{% block content %}
+<form class="searchbar" method="get" role="search" aria-label="Search users">
+  <label for="user-q" class="visually-hidden">Search users</label>
+  <input type="search" id="user-q" name="q" value="{{ q }}" placeholder="Search name, username, email…">
+  {% if role %}<input type="hidden" name="role" value="{{ role }}">{% endif %}
+  <button class="btn">Search</button>
+</form>
+<div class="filters" aria-label="Filter by role">
+  <a href="{% url 'admin_portal:user_list' %}" class="{% if not role %}on{% endif %}"{% if not role %} aria-current="true"{% endif %}>All</a>
+  {% for value, label in roles %}<a href="?role={{ value }}" class="{% if role == value %}on{% endif %}"{% if role == value %} aria-current="true"{% endif %}>{{ label }}s</a>{% endfor %}
+</div>
+<div class="card"><div class="table-wrap"><table class="table">
+  <caption class="visually-hidden">Registered users</caption>
+  <thead><tr><th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Bookings</th><th scope="col">Joined</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+  <tbody>
+  {% for u in users_list %}
+    <tr>
+      <td><div class="row row--nowrap"><span class="avatar" aria-hidden="true">{{ u.initial }}</span><span><strong>{{ u.display_name }}</strong><br><span class="small muted">@{{ u.username }}</span></span></div></td>
+      <td>{{ u.email|default:"—" }}</td>
+      <td>
+        {% if u.pk == request.user.pk or u.is_superuser %}<span class="badge info">{{ u.get_role_display }}{% if u.is_superuser %} · superuser{% endif %}</span>
+        {% else %}
+        <form method="post" action="{% url 'admin_portal:user_set_role' u.pk %}" class="row row--nowrap">{% csrf_token %}
+          <label class="visually-hidden" for="role-{{ u.pk }}">Role for {{ u.username }}</label>
+          <select id="role-{{ u.pk }}" name="role" style="width:auto;min-width:9rem">{% for value, label in roles %}<option value="{{ value }}" {% if u.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <button class="btn btn-soft btn-sm">Set<span class="visually-hidden"> role for {{ u.username }}</span></button>
+        </form>{% endif %}
+      </td>
+      <td>{{ u.n_bookings }}</td>
+      <td>{{ u.date_joined|date:"M d, Y" }}</td>
+      <td>{% if u.is_active %}<span class="badge ok">Active</span>{% else %}<span class="badge bad">Deactivated</span>{% endif %}</td>
+      <td>{% if u.pk != request.user.pk %}<form method="post" action="{% url 'admin_portal:user_toggle' u.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" data-confirm="{% if u.is_active %}Deactivate{% else %}Reactivate{% endif %} {{ u.username }}?">{% if u.is_active %}Deactivate{% else %}Activate{% endif %}<span class="visually-hidden"> {{ u.username }}</span></button></form>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="empty">No users found.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% include "partials/pagination.html" with page_obj=users_list querystring_prefix=querystring_prefix %}
+{% endblock %}

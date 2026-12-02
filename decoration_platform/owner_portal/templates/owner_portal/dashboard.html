@@ -1,0 +1,163 @@
+﻿{% extends "owner_portal/base.html" %}
+{% load core_extras %}
+
+{% comment %}
+  Owner portal: dashboard overview.
+
+  Context:
+    stats            {pending, accepted, completed, revenue}
+    pending_list     Pending bookings awaiting an answer (select_related: client, service)
+    upcoming         Upcoming accepted bookings (select_related: client, service)
+    months           List of {label, n, pct} for the "requests per month" chart
+    status_rows      List of {label, n, pct} for the status breakdown
+    service_count    Number of active services
+    portfolio_count  Number of media items
+    rev              {n, avg} review count and average rating
+    latest_reviews   Latest reviews (select_related: client, service)
+
+  Tags and filters used: core_extras.stars, core_extras.get_item
+{% endcomment %}
+
+{% block page_title %}Overview{% endblock page_title %}
+
+{% block topbar_actions %}
+  <a class="btn btn-brand btn-sm" href="{% url 'owner_portal:portfolio_list' %}">
+    <span aria-hidden="true">+</span> Post photo / video
+  </a>
+{% endblock topbar_actions %}
+
+{% block content %}
+
+{# ── Key figures ────────────────────────────────────────────────────── #}
+<section class="grid g4" aria-label="Summary">
+  <div class="stat hl">
+    <div class="ico" aria-hidden="true">⏳</div>
+    <div><div class="num">{{ stats.pending }}</div><div class="lbl">Need your answer</div></div>
+  </div>
+  <div class="stat">
+    <div class="ico" aria-hidden="true">✅</div>
+    <div><div class="num">{{ stats.accepted }}</div><div class="lbl">Accepted</div></div>
+  </div>
+  <div class="stat">
+    <div class="ico" aria-hidden="true">🎉</div>
+    <div><div class="num">{{ stats.completed }}</div><div class="lbl">Completed</div></div>
+  </div>
+  <div class="stat">
+    <div class="ico" aria-hidden="true">💰</div>
+    <div><div class="num">{{ stats.revenue|money }}</div><div class="lbl">Quoted revenue (completed)</div></div>
+  </div>
+</section>
+
+<div class="grid grid--wide mt-lg">
+
+  {# ── Requests waiting for an answer ───────────────────────────────── #}
+  <section class="card" aria-labelledby="pending-title">
+    <div class="card-head">
+      <h3 id="pending-title">Booking requests to answer</h3>
+      <a class="small" href="{% url 'owner_portal:booking_list' %}?status=PENDING"
+         aria-label="View all pending booking requests">View all</a>
+    </div>
+    {% for b in pending_list %}
+      <a class="list-row" href="{% url 'owner_portal:booking_detail' b.pk %}">
+        <div class="avatar" aria-hidden="true">{{ b.client.initial }}</div>
+        <div class="grow">
+          <strong>{{ b.client.display_name }}</strong>
+          <span class="small muted">
+            {{ b.service.name }} ·
+            <time datetime="{{ b.event_date|date:'Y-m-d' }}">{{ b.event_date|date:"M d, Y" }}</time>
+          </span>
+        </div>
+        <span class="btn btn-soft btn-sm">Review</span>
+      </a>
+    {% empty %}
+      <div class="empty">
+        <div class="big" aria-hidden="true">🎉</div>
+        Nothing waiting — you're all caught up.
+      </div>
+    {% endfor %}
+  </section>
+
+  {# ── Upcoming accepted events ─────────────────────────────────────── #}
+  <section class="card" aria-labelledby="upcoming-title">
+    <div class="card-head">
+      <h3 id="upcoming-title">Upcoming accepted events</h3>
+      <a class="small" href="{% url 'owner_portal:calendar' %}" aria-label="Open calendar">Calendar</a>
+    </div>
+    {% for b in upcoming %}
+      <a class="list-row" href="{% url 'owner_portal:booking_detail' b.pk %}">
+        <div class="avatar avatar--brand" aria-hidden="true">{{ b.event_date|date:"d" }}</div>
+        <div class="grow">
+          <strong>{{ b.service.name }}</strong>
+          <span class="small muted">
+            <time datetime="{{ b.event_date|date:'Y-m-d' }}">{{ b.event_date|date:"D M d" }}</time>
+            · {{ b.client.display_name }} · {{ b.event_location }}
+          </span>
+        </div>
+      </a>
+    {% empty %}
+      <div class="empty">No upcoming accepted events.</div>
+    {% endfor %}
+  </section>
+
+  {# ── Requests per month (bar chart) ───────────────────────────────── #}
+  <section class="card" aria-labelledby="monthly-title">
+    <h3 id="monthly-title">Requests per month</h3>
+    <div class="bars">
+      {% for m in months %}
+        <div class="bar">
+          <b>{{ m.n }}</b>
+          <i style="height:{{ m.pct }}%" aria-hidden="true"></i>
+          <span>{{ m.label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {# ── Bookings by status ───────────────────────────────────────────── #}
+  <section class="card" aria-labelledby="status-title">
+    <h3 id="status-title">Bookings by status</h3>
+    {% for s in status_rows %}
+      <div class="status-row">
+        <span>{{ s.label }}</span>
+        <div class="meter" aria-hidden="true"><i style="width:{{ s.pct }}%"></i></div>
+        <b>{{ s.n }}</b>
+      </div>
+    {% endfor %}
+    <hr class="divider">
+    <div class="row between small">
+      <span>{{ service_count }} active services</span>
+      <span>{{ portfolio_count }} media items</span>
+      <span>
+        {% if rev.n %}
+          {% stars rev.avg %} {{ rev.avg|floatformat:1 }} ({{ rev.n }})
+        {% else %}
+          No reviews yet
+        {% endif %}
+      </span>
+    </div>
+  </section>
+
+</div>
+
+{# ── Latest reviews ─────────────────────────────────────────────────── #}
+<section class="card mt-lg" aria-labelledby="reviews-title">
+  <div class="card-head">
+    <h3 id="reviews-title">Latest reviews</h3>
+    <a class="small" href="{% url 'owner_portal:reviews' %}" aria-label="Manage reviews">Manage</a>
+  </div>
+  <div class="grid g2">
+    {% for r in latest_reviews %}
+      <article>
+        {% stars r.rating %}
+        <span class="visually-hidden">{{ r.rating }} out of 5 stars</span>
+        <strong>{{ r.client.display_name }}</strong>
+        <span class="small muted">on {{ r.service.name }}</span>
+        {% if r.comment %}<p class="small review-text">{{ r.comment|truncatechars:140 }}</p>{% endif %}
+      </article>
+    {% empty %}
+      <div class="muted">No reviews yet.</div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock content %}

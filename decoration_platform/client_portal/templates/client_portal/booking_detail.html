@@ -1,0 +1,42 @@
+{% extends "client_portal/base.html" %}{% load core_extras %}
+{% block page_title %}Booking {{ booking.reference }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{% url 'client_portal:booking_list' %}">← My bookings</a></p>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start">
+  <div class="card">
+    <div class="card-head"><h3>{{ booking.service.name }}</h3>{% include "partials/booking_badge.html" %}</div>
+    <div class="detail-grid">
+      <div><div class="k small muted">Date &amp; time</div><strong>{{ booking.event_date|date:"l, F j, Y" }}{% if booking.event_time %} · {{ booking.event_time|time:"g:i A" }}{% endif %}</strong></div>
+      <div><div class="k small muted">Location</div><strong>{{ booking.event_location }}</strong></div>
+      <div><div class="k small muted">Event type</div><strong>{{ booking.event_type|default:"—" }}</strong></div>
+      <div><div class="k small muted">Guests</div><strong>{{ booking.guest_count|default:"—" }}</strong></div>
+      <div><div class="k small muted">Your budget</div><strong>{% if booking.budget is not None %}{{ booking.budget|money }}{% else %}—{% endif %}</strong></div>
+      <div><div class="k small muted">Phone</div><strong>{{ booking.contact_phone|default:"—" }}</strong></div>
+    </div>
+    {% if booking.details %}<hr style="border:0;border-top:1px solid var(--line);margin:1rem 0"><div class="k small muted">Your notes</div><p>{{ booking.details|linebreaksbr }}</p>{% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Owner's answer</h3>
+      {% if booking.status == 'PENDING' %}<p class="muted">⏳ Waiting for the owner to accept or decline your request.</p>
+      {% else %}
+        {% if booking.quoted_price is not None %}<p>Quoted price: <strong>{{ booking.quoted_price|money }}</strong></p>{% endif %}
+        {% if booking.owner_response %}<div class="reply">{{ booking.owner_response|linebreaksbr }}</div>{% else %}<p class="muted">No message from the owner.</p>{% endif %}
+        {% if booking.responded_at %}<p class="small muted">Answered {{ booking.responded_at|date:"M d, Y, g:i A" }}</p>{% endif %}
+      {% endif %}
+    </div>
+    <div class="card">
+      <h3>Actions</h3>
+      <div class="row">
+        {% if booking.is_open %}
+        <form method="post" action="{% url 'client_portal:booking_cancel' booking.pk %}">{% csrf_token %}<button class="btn btn-danger btn-sm" data-confirm="Cancel this booking?">Cancel booking</button></form>
+        {% endif %}
+        {% if booking.status == 'COMPLETED' and not has_review %}<a class="btn btn-brand btn-sm" href="{% url 'client_portal:review_create' booking.service_id %}">★ Leave a review</a>{% endif %}
+        {% if has_review %}<span class="muted small">You reviewed this service ✓</span>{% endif %}
+        <a class="btn btn-ghost btn-sm" href="{% url 'catalog:detail' booking.service_id %}">View service</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "admin_portal/base.html" %}
+{% block page_title %}Create account{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px">
+  <p class="muted">Use this to create the <strong>owner</strong> account (the person who does the decorations). Public sign-up only ever creates clients.</p>
+  <form method="post">{% csrf_token %}
+    {% include "partials/form_fields.html" with form=form %}
+    <div class="row"><button class="btn btn-brand">Create account</button><a class="btn btn-ghost" href="{% url 'admin_portal:user_list' %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

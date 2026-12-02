@@ -1,0 +1,24 @@
+{% extends "owner_portal/base.html" %}
+
+{% comment %}
+  Owner portal: edit a portfolio item (photo or video).
+
+  Context:
+    item  PortfolioItem being edited (used for the page title)
+    form  ModelForm for the item (supports file upload)
+{% endcomment %}
+
+{% block page_title %}Edit “{{ item.title }}”{% endblock page_title %}
+
+{% block content %}
+<div class="card card--narrow">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% include "partials/form_fields.html" with form=form %}
+    <div class="row">
+      <button type="submit" class="btn btn-brand">Save</button>
+      <a class="btn btn-ghost" href="{% url 'owner_portal:portfolio_list' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock content %}

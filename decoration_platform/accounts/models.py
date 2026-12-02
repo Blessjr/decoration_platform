@@ -1,0 +1,35 @@
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+
+class User(AbstractUser):
+    class Role(models.TextChoices):
+        CLIENT = "CLIENT", "Client"
+        OWNER = "OWNER", "Owner"
+        ADMIN = "ADMIN", "Admin"
+
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.CLIENT)
+    phone = models.CharField(max_length=30, blank=True)
+    avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
+
+    def save(self, *args, **kwargs):
+        if self.is_superuser:
+            self.role = self.Role.ADMIN
+        super().save(*args, **kwargs)
+
+    @property
+    def effective_role(self):
+        return self.Role.ADMIN if self.is_superuser else self.role
+
+    @property
+    def display_name(self):
+        return self.get_full_name() or self.username
+
+    @property
+    def initial(self):
+        return (self.display_name[:1] or "?").upper()
+
+    @property
+    def dashboard_url_name(self):
+        return {"ADMIN": "admin_portal:dashboard", "OWNER": "owner_portal:dashboard"}.get(
+            self.effective_role, "client_portal:dashboard")

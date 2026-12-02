@@ -1,0 +1,17 @@
+﻿{% extends "base.html" %}{% load core_extras %}
+{% block title %}Customer reviews{% endblock %}
+{% block meta_description %}Read what our clients say about working with us.{% endblock %}
+{% block content %}
+<div class="container page">
+  <div class="page-title">
+    <div class="eyebrow">Testimonials</div><h1>Customer reviews</h1>
+    {% if stats.n %}<p class="lead">{% stars stats.avg %} <strong>{{ stats.avg|floatformat:1 }}</strong> average from {{ stats.n }} review{{ stats.n|pluralize }}.</p>{% endif %}
+    <p class="muted">Had an event with us? <a href="{% url 'client_portal:my_reviews' %}">Leave a review from your dashboard</a>, or open any service page and rate it.</p>
+  </div>
+  <div class="grid g3">
+    {% for r in reviews %}{% include "core/_review_card.html" %}
+    {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big" aria-hidden="true">⭐</div>No reviews yet.</div>{% endfor %}
+  </div>
+  {% include "partials/pagination.html" with page_obj=reviews querystring_prefix=querystring_prefix %}
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+﻿{% extends "owner_portal/base.html" %}
+
+{% comment %}
+  Owner portal: website settings (branding).
+
+  Context:
+    form  Branding form (name, tagline, logo upload, accent color)
+    site  Site settings instance (site_name, tagline, logo)
+
+  POST handling (same URL, two actions):
+    - Branding form submit            -> validate and save the form
+    - Hidden field `remove_logo=1`    -> delete the current logo
+{% endcomment %}
+
+{% block page_title %}Website settings{% endblock page_title %}
+
+{% block content %}
+<div class="grid grid--detail">
+
+  {# ── Left column: branding form ─────────────────────────────────── #}
+  <section class="card" aria-labelledby="branding-title">
+    <h3 id="branding-title">Name, logo &amp; look</h3>
+    <p class="small muted">
+      Change anything here, any time. Your website, emails and chat assistant update immediately.
+    </p>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" with form=form %}
+      <button type="submit" class="btn btn-brand btn-block">Save changes</button>
+      <p class="small muted mt-sm">Accessibility tip: choose an accent color with good contrast against your text. We automatically pick readable text on top of it and darken it for links.</p>
+    </form>
+  </section>
+
+  {# ── Right column: current logo and live preview ────────────────── #}
+  <div class="stack">
+
+    <section class="card" aria-labelledby="logo-title">
+      <h3 id="logo-title">Current logo</h3>
+      {% if site.logo %}
+        <img class="preview-logo" src="{{ site.logo.url }}" alt="{{ site.site_name }} logo">
+        <form method="post" class="mt-sm">
+          {% csrf_token %}
+          <input type="hidden" name="remove_logo" value="1">
+          <button type="submit" class="btn btn-ghost btn-sm" data-confirm="Remove the logo?">
+            Remove logo
+          </button>
+        </form>
+      {% else %}
+        <p class="muted">No logo yet — the site shows an icon next to the name.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="preview-title">
+      <h3 id="preview-title">Preview</h3>
+      <div class="brand brand-preview">
+        {% if site.logo %}
+          <img src="{{ site.logo.url }}" alt="">
+        {% else %}
+          <span class="mark" aria-hidden="true">✿</span>
+        {% endif %}
+        <span>{{ site.site_name }}</span>
+      </div>
+      {% if site.tagline %}<p class="muted small">{{ site.tagline }}</p>{% endif %}
+      <a class="btn btn-brand btn-sm" href="{% url 'core:home' %}"
+         target="_blank" rel="noopener noreferrer">
+        Open my website <span aria-hidden="true">↗</span>
+        <span class="visually-hidden">(opens in a new tab)</span>
+      </a>
+    </section>
+
+  </div>
+</div>
+{% endblock content %}

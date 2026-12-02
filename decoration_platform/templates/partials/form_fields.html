@@ -1,0 +1,52 @@
+{% comment %}
+  Renders every field of a Django form with the portal's markup (WCAG 2.2 AA).
+
+  Usage:  {% include "partials/form_fields.html" with form=form %}
+
+  Handles non-field errors, hidden fields, checkboxes (label wraps input),
+  help text, per-field errors, aria-invalid / aria-describedby wiring, and a
+  required marker. A field named "rating" gets the star-pill styling.
+{% endcomment %}
+{% load core_extras %}
+
+{% if form.non_field_errors %}
+  <ul class="errorlist" role="alert">
+    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+{% endif %}
+
+{% for field in form %}
+  {% if field.is_hidden %}
+    {{ field }}
+  {% else %}
+    {% with input_type=field.field.widget.input_type %}
+      <div class="form-field{% if input_type == 'checkbox' %} check{% endif %}{% if field.name == 'rating' %} rating-input{% endif %}">
+
+        {% if input_type == 'checkbox' %}
+          <label>
+            {{ field|render_field }}
+            <span>{{ field.label }}</span>
+            {% if field.field.required %}<span class="req" aria-hidden="true">*</span>{% endif %}
+          </label>
+        {% else %}
+          {% if field.label %}
+            <label for="{{ field.id_for_label }}">
+              {{ field.label }}{% if field.field.required %}<span class="req" aria-hidden="true"> *</span>{% endif %}
+            </label>
+          {% endif %}
+          {{ field|render_field }}
+        {% endif %}
+
+        {% if field.help_text %}
+          <div class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</div>
+        {% endif %}
+
+        {% if field.errors %}
+          <ul class="errorlist" role="alert" id="{{ field.auto_id }}_errors">
+            {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    {% endwith %}
+  {% endif %}
+{% endfor %}

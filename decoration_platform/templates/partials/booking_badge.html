@@ -1,0 +1,3 @@
+{% load core_extras %}
+{# Booking status badge. Context: booking. Filters: core_extras.status_class #}
+<span class="badge {{ booking.status|status_class }}">{{ booking.get_status_display }}</span>

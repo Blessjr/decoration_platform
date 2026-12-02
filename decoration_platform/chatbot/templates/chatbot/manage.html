@@ -1,0 +1,29 @@
+{% extends base_template %}
+{% block page_title %}Chatbot{% endblock %}
+{% block topbar_actions %}<a class="btn btn-soft btn-sm" href="{% url 'chatbot:conversations' %}">View conversations ({{ chat_count }})</a>{% endblock %}
+{% block content %}
+<div class="tag-note" style="margin-bottom:1rem">
+  {% if ai_enabled %}🤖 <strong>AI mode is ON.</strong> The assistant uses your services + the FAQs below as its knowledge and falls back to built-in answers if the AI is unreachable.
+  {% else %}ℹ️ <strong>Built-in mode.</strong> The assistant answers from your services and the FAQs below. To switch on AI answers, add an API key to the server's <code>.env</code> file (see README).{% endif %}
+  {% if not site.chatbot_enabled %}<br>⚠️ The chat bubble is currently turned off in Website settings.{% endif %}
+</div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start">
+  <div class="card">
+    <h3>Teach the chatbot a new answer</h3>
+    <form method="post">{% csrf_token %}
+      {% include "partials/form_fields.html" with form=form %}
+      <button class="btn btn-brand btn-block">Add FAQ</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Questions it knows ({{ faqs|length }})</h3>
+    {% for f in faqs %}
+      <div class="list-row">
+        <div class="grow"><strong>{{ f.question }}</strong><span class="small muted">{{ f.answer|truncatechars:110 }}</span>{% if not f.is_active %}<span class="badge muted">Off</span>{% endif %}</div>
+        <a class="btn btn-soft btn-sm" href="{% url 'chatbot:faq_edit' f.pk %}">Edit</a>
+        <form method="post" action="{% url 'chatbot:faq_delete' f.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" data-confirm="Delete this FAQ?">🗑</button></form>
+      </div>
+    {% empty %}<div class="empty">No FAQs yet. Add common questions such as payment terms, setup time or travel fees.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

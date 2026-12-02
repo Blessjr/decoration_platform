@@ -1,0 +1,157 @@
+﻿{% extends "owner_portal/base.html" %}{% load core_extras %}
+
+{% comment %}
+  Owner portal: booking detail.
+
+  Context:
+    booking    Booking instance (select_related: service, client)
+    conflicts  Queryset of accepted bookings on the same date (used only while PENDING)
+    form       Decision form (accept / decline), rendered only while PENDING
+{% endcomment %}
+
+{% block page_title %}Booking {{ booking.reference }}{% endblock page_title %}
+
+{% block content %}
+<nav class="small" aria-label="Breadcrumb">
+  <a href="{% url 'owner_portal:booking_list' %}"><span aria-hidden="true">←</span> All bookings</a>
+</nav>
+
+<div class="grid grid--detail">
+
+  {# ── Left column: booking and client information ─────────────────── #}
+  <div class="stack">
+
+    <section class="card" aria-labelledby="booking-summary-title">
+      <div class="card-head">
+        <h3 id="booking-summary-title">{{ booking.service.name }}</h3>
+        {% include "partials/booking_badge.html" %}
+      </div>
+
+      <dl class="detail-grid">
+        <div>
+          <dt class="small muted">Date &amp; time</dt>
+          <dd>
+            <strong>
+              {{ booking.event_date|date:"l, F j, Y" }}
+              {% if booking.event_time %}· {{ booking.event_time|time:"g:i A" }}{% endif %}
+            </strong>
+          </dd>
+        </div>
+        <div>
+          <dt class="small muted">Location</dt>
+          <dd><strong>{{ booking.event_location }}</strong></dd>
+        </div>
+        <div>
+          <dt class="small muted">Event type</dt>
+          <dd><strong>{{ booking.event_type|default:"—" }}</strong></dd>
+        </div>
+        <div>
+          <dt class="small muted">Guests</dt>
+          <dd><strong>{{ booking.guest_count|default:"—" }}</strong></dd>
+        </div>
+        <div>
+          <dt class="small muted">Client's budget</dt>
+          <dd>
+            <strong>
+              {% if booking.budget is not None %}{{ booking.budget|money }}{% else %}—{% endif %}
+            </strong>
+          </dd>
+        </div>
+        <div>
+          <dt class="small muted">Starting price</dt>
+          <dd>
+            <strong>
+              {% if booking.service.starting_price is not None %}{{ booking.service.starting_price|money }}{% else %}—{% endif %}
+            </strong>
+          </dd>
+        </div>
+      </dl>
+
+      {% if booking.details %}
+        <hr class="divider">
+        <div class="small muted">Client's notes</div>
+        <p>{{ booking.details|linebreaksbr }}</p>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="client-title">
+      <h3 id="client-title">Client</h3>
+      <div class="row">
+        <div class="avatar" aria-hidden="true">{{ booking.client.initial }}</div>
+        <div>
+          <strong>{{ booking.client.display_name }}</strong><br>
+          <span class="small muted">
+            {{ booking.client.email }}{% if booking.contact_phone %} · {{ booking.contact_phone }}{% endif %}
+          </span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  {# ── Right column: decision and follow-up actions ────────────────── #}
+  <div class="stack">
+
+    {% if conflicts and booking.status == 'PENDING' %}
+      <div class="tag-note" role="status">
+        <span aria-hidden="true">⚠️</span>
+        You already accepted {{ conflicts|length }} other booking{{ conflicts|length|pluralize }} on this date:
+        {% for c in conflicts %}
+          <a href="{% url 'owner_portal:booking_detail' c.pk %}">{{ c.service.name }} ({{ c.client.display_name }})</a>{% if not forloop.last %}, {% endif %}
+        {% endfor %}.
+      </div>
+    {% endif %}
+
+    {% if booking.status == 'PENDING' %}
+      <section class="card" aria-labelledby="decision-title">
+        <h3 id="decision-title">Your decision</h3>
+        <form method="post" action="{% url 'owner_portal:booking_decide' booking.pk %}">
+          {% csrf_token %}
+          {% include "partials/form_fields.html" with form=form %}
+          <div class="row">
+            <button type="submit" class="btn btn-ok" name="action" value="accept">
+              <span aria-hidden="true">✓</span> Accept booking
+            </button>
+            <button type="submit" class="btn btn-danger" name="action" value="decline"
+                    data-confirm="Decline this booking?">
+              <span aria-hidden="true">✕</span> Decline
+            </button>
+          </div>
+        </form>
+      </section>
+
+    {% else %}
+      <section class="card" aria-labelledby="answer-title">
+        <h3 id="answer-title">Your answer</h3>
+
+        {% if booking.quoted_price is not None %}
+          <p>Quoted price: <strong>{{ booking.quoted_price|money }}</strong></p>
+        {% endif %}
+
+        {% if booking.owner_response %}
+          <div class="reply">{{ booking.owner_response|linebreaksbr }}</div>
+        {% else %}
+          <p class="muted">No message was sent.</p>
+        {% endif %}
+
+        {% if booking.status == 'ACCEPTED' %}
+          <div class="row mt-md">
+            <form method="post" action="{% url 'owner_portal:booking_complete' booking.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-ok btn-sm">Mark as completed</button>
+            </form>
+            <form method="post" action="{% url 'owner_portal:booking_cancel' booking.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm"
+                      data-confirm="Cancel this accepted booking? The client will be notified.">
+                Cancel booking
+              </button>
+            </form>
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock content %}

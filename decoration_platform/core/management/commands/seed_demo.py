@@ -1,0 +1,143 @@
+﻿"""python manage.py seed_demo  — fills the site with demo accounts, services, pictures, bookings and reviews.
+
+Safe to run more than once. Use --reset to wipe demo content first.
+"""
+import io
+import random
+from datetime import timedelta
+
+from django.core.files.base import ContentFile
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+from PIL import Image, ImageDraw, ImageFont
+
+from accounts.models import User
+from bookings.models import Booking, Review
+from catalog.models import PortfolioItem, Service, ServiceCategory
+from chatbot.models import FAQ
+from core.models import SiteSettings
+
+PALETTES = [("#f6d5c8", "#c2703d"), ("#dfe8d6", "#5c7f4c"), ("#e3d9f0", "#6b4fa0"), ("#f7e6b8", "#b8860b"),
+            ("#d4e6f1", "#2e6c99"), ("#f3d3dd", "#b0476a")]
+
+
+def make_image(title, seed, size=(900, 700)):
+    """Generate a soft gradient placeholder picture (replace with real photos from the owner dashboard)."""
+    rnd = random.Random(seed)
+    top, bottom = PALETTES[seed % len(PALETTES)]
+    img = Image.new("RGB", size, top)
+    d = ImageDraw.Draw(img)
+    c2 = tuple(int(bottom[i:i + 2], 16) for i in (1, 3, 5))
+    c1 = tuple(int(top[i:i + 2], 16) for i in (1, 3, 5))
+    for y in range(size[1]):
+        t = y / size[1]
+        d.line([(0, y), (size[0], y)], fill=tuple(int(c1[k] * (1 - t) + c2[k] * t) for k in range(3)))
+    for _ in range(14):  # balloons / bokeh
+        r = rnd.randint(30, 110)
+        x, y = rnd.randint(0, size[0]), rnd.randint(0, size[1])
+        d.ellipse([x - r, y - r, x + r, y + r], outline=(255, 255, 255), width=3)
+    try:
+        font = ImageFont.load_default(size=44)
+    except TypeError:
+        font = ImageFont.load_default()
+    d.text((40, size[1] - 90), title, fill=(255, 255, 255), font=font)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=82)
+    return ContentFile(buf.getvalue())
+
+
+class Command(BaseCommand):
+    help = "Create demo users, services, gallery items, bookings, reviews and FAQs."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--reset", action="store_true", help="Delete existing demo content first")
+
+    def handle(self, *args, **opts):
+        if opts["reset"]:
+            Review.objects.all().delete(); Booking.objects.all().delete()
+            PortfolioItem.objects.all().delete(); Service.objects.all().delete()
+            ServiceCategory.objects.all().delete(); FAQ.objects.all().delete()
+
+        site = SiteSettings.load()
+        site.site_name = "Elegance Decor"
+        site.contact_email = site.contact_email or "hello@elegance-decor.example"
+        site.contact_phone = site.contact_phone or "+237 600 000 000"
+        site.whatsapp = site.whatsapp or "237600000000"
+        site.address = site.address or "Yaoundé, Cameroon"
+        site.save()
+
+        def user(username, role, first, last, **extra):
+            u, created = User.objects.get_or_create(username=username, defaults={
+                "role": role, "first_name": first, "last_name": last, "email": f"{username}@demo.test", **extra})
+            if created:
+                u.set_password("Demo12345!")
+                if role == "ADMIN":
+                    u.is_staff = u.is_superuser = True
+                u.save()
+            return u
+
+        user("admin", "ADMIN", "Site", "Admin")
+        owner = user("owner", "OWNER", "Amina", "Decor")
+        clients = [user(f"client{i}", "CLIENT", n, "Demo", phone=f"+2376000000{i}")
+                   for i, n in enumerate(["Grace", "Samuel", "Linda", "Paul"], start=1)]
+
+        cats = {n: ServiceCategory.objects.get_or_create(name=n)[0] for n in ["Weddings", "Birthdays", "Corporate", "Home & Interior"]}
+        specs = [
+            ("Wedding Hall Decoration", "Weddings", 450000, "Full hall styling: ceiling drapes, centrepieces, stage and entrance.", "1 day setup"),
+            ("Bridal Table & Backdrop", "Weddings", 150000, "Elegant sweetheart table with floral backdrop and lighting.", "4 hours setup"),
+            ("Birthday Balloon Party", "Birthdays", 60000, "Balloon arches, themed table and photo corner for kids and adults.", "3 hours setup"),
+            ("Baby Shower Package", "Birthdays", 85000, "Soft pastel theme, dessert table, welcome sign and balloons.", "3 hours setup"),
+            ("Corporate Event Staging", "Corporate", 300000, "Branded stage, entrance arch and table dressing for launches and galas.", "1 day setup"),
+            ("Living Room Refresh", "Home & Interior", 120000, "Cushions, curtains, wall accents and plants to refresh your home.", "1–2 days"),
+        ]
+        services = []
+        for i, (name, cat, price, desc, dur) in enumerate(specs):
+            s, created = Service.objects.get_or_create(name=name, defaults={
+                "category": cats[cat], "short_description": desc[:90], "description": desc + " Every package is customized to your Colors, theme and budget.",
+                "starting_price": price, "duration_note": dur, "is_featured": i < 3})
+            if created:
+                s.cover_image.save(f"service_{i}.jpg", make_image(name, i), save=True)
+            services.append(s)
+
+        if not PortfolioItem.objects.exists():
+            kinds = ["IMAGE", "IMAGE", "SNAPSHOT", "IMAGE", "SNAPSHOT", "IMAGE", "IMAGE", "SNAPSHOT"]
+            titles = ["Garden wedding reception", "Pastel baby shower", "Setting up the stage (behind the scenes)", "Gold & white anniversary",
+                      "Hanging the drapes", "Kids' jungle party", "Corporate gala entrance", "Balloon arch in progress"]
+            for i, (k, t) in enumerate(zip(kinds, titles)):
+                item = PortfolioItem(title=t, media_type=k, service=services[i % len(services)], created_by=owner,
+                                     description="Demo picture — replace it with your real photos from the Owner dashboard.")
+                item.media_file.save(f"demo_{i}.jpg", make_image(t, i + 2, (900, 600 + (i % 3) * 120)), save=True)
+
+        if not FAQ.objects.exists():
+            FAQ.objects.bulk_create([
+                FAQ(question="Do you travel outside the city?", answer="Yes, we travel for events. A small transport fee applies depending on distance — mention the location in your booking request.", keywords="travel, transport, outside, distance"),
+                FAQ(question="How long before the event should I book?", answer="We recommend booking at least 2 weeks ahead, and 1–2 months for weddings, so your date is secured.", keywords="advance, notice, early, when"),
+                FAQ(question="How do I pay?", answer="Once the owner accepts your booking, a deposit secures the date and the balance is paid on the event day. Mobile money and cash are accepted.", keywords="payment, pay, deposit, momo, mobile money"),
+                FAQ(question="Can I choose my own colors and theme?", answer="Absolutely! Describe your colors and theme in the booking details and we will customise the decoration for you.", keywords="colour, color, theme, custom"),
+            ])
+
+        if not Booking.objects.exists():
+            today = timezone.localdate()
+            plan = [("PENDING", 12, 0), ("PENDING", 20, 2), ("ACCEPTED", 9, 1), ("ACCEPTED", 30, 4),
+                    ("COMPLETED", -14, 0), ("COMPLETED", -30, 2), ("REJECTED", 5, 3), ("CANCELLED", 15, 5)]
+            for n, (status, offset, si) in enumerate(plan):
+                c = clients[n % len(clients)]
+                b = Booking.objects.create(
+                    client=c, service=services[si % len(services)], event_date=today + timedelta(days=offset),
+                    event_location=random.Random(n).choice(["Bastos, Yaoundé", "Bonanjo, Douala", "Odza, Yaoundé", "Akwa, Douala"]),
+                    event_type=random.Random(n).choice(["Wedding", "Birthday", "Baby shower", "Company party"]),
+                    guest_count=40 + n * 15, budget=100000 + n * 40000, contact_phone=c.phone,
+                    details="We love soft colors and lots of flowers.", status=status,
+                    quoted_price=services[si % len(services)].starting_price if status in ("ACCEPTED", "COMPLETED") else None,
+                    owner_response="Happy to do it — we'll call you to confirm details." if status in ("ACCEPTED", "COMPLETED")
+                    else ("Sorry, we are fully booked that day." if status == "REJECTED" else ""),
+                    responded_at=timezone.now() if status in ("ACCEPTED", "COMPLETED", "REJECTED") else None)
+            done = Booking.objects.filter(status="COMPLETED")
+            for b, (rating, text) in zip(done, [(5, "Absolutely stunning! Everyone at the party was talking about the decoration."),
+                                                (4, "Beautiful work and very professional. Setup finished on time.")]):
+                Review.objects.get_or_create(service=b.service, client=b.client, defaults={
+                    "booking": b, "rating": rating, "comment": text, "is_verified": True,
+                    "owner_reply": "Thank you so much, it was a pleasure! 💐" if rating == 5 else ""})
+
+        self.stdout.write(self.style.SUCCESS("Demo data ready."))
+        self.stdout.write("Logins (password for all: Demo12345!):  admin / owner / client1 … client4")

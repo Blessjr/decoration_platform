@@ -1,0 +1,23 @@
+﻿{% extends base_template %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-head"><h2 style="margin:0">Latest activity</h2>
+    {% if items %}<form method="post" action="{% url 'core:notifications_clear' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" data-confirm="Clear all notifications?">Clear all</button></form>{% endif %}
+  </div>
+  {% for n in items %}
+    {% if n.link %}
+    <a class="list-row" href="{{ n.link }}">
+      <span class="avatar" aria-hidden="true">{% if n.is_read %}✓{% else %}●{% endif %}</span>
+      <span class="grow"><strong>{{ n.message }}</strong><span class="small muted" style="display:block">{{ n.created_at|timesince }} ago</span></span>
+    </a>
+    {% else %}
+    <div class="list-row">
+      <span class="avatar" aria-hidden="true">{% if n.is_read %}✓{% else %}●{% endif %}</span>
+      <span class="grow"><strong>{{ n.message }}</strong><span class="small muted" style="display:block">{{ n.created_at|timesince }} ago</span></span>
+    </div>
+    {% endif %}
+  {% empty %}<div class="empty"><div class="big" aria-hidden="true">🔔</div>You're all caught up.</div>{% endfor %}
+</div>
+{% include "partials/pagination.html" with page_obj=items querystring_prefix=querystring_prefix %}
+{% endblock %}

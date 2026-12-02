@@ -1,0 +1,9 @@
+{# Flash messages (django.contrib.messages). Include once per page, e.g. in the base layout. #}
+{% if messages %}
+  <ul class="messages" aria-live="polite" aria-atomic="true">
+    {% for message in messages %}
+      <li class="{{ message.tags }}"
+          role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</li>
+    {% endfor %}
+  </ul>
+{% endif %}

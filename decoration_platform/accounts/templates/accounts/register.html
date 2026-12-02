@@ -1,0 +1,76 @@
+
+{% extends "base.html" %}
+
+{% block title %}Create Your Account{% endblock %}
+
+{% block content %}
+
+<div class="container">
+    <div class="auth-wrap signup-wrap">
+
+        <div class="signup-card">
+
+            <!-- Branding -->
+            <div class="signup-header">
+                <div class="signup-icon" aria-hidden="true">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="30"
+                        height="30"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                        <circle cx="10" cy="7" r="4"/>
+                        <path d="M20 8v6"/>
+                        <path d="M23 11h-6"/>
+                    </svg>
+                </div>
+
+                <h1>Create your account</h1>
+
+                <p class="signup-subtitle">
+                    Join us to discover our services, book your
+                    favorite packages, and make every occasion special.
+                </p>
+            </div>
+
+            <!-- Registration Form -->
+            <form method="post" class="signup-form">
+                {% csrf_token %}
+
+                {% include "partials/form_fields.html" with form=form %}
+
+                <button
+                    type="submit"
+                    class="btn btn-brand btn-block signup-submit"
+                >
+                    Create Account
+                    <span aria-hidden="true">&rarr;</span>
+                </button>
+            </form>
+
+            <!-- Login Link -->
+            <div class="signup-footer">
+                <p>
+                    Already have an account?
+                    <a href="{% url 'accounts:login' %}">
+                        Sign in
+                    </a>
+                </p>
+            </div>
+
+        </div>
+
+        <p class="signup-trust">
+            Your account information is handled securely.
+        </p>
+
+    </div>
+</div>
+
+{% endblock %}

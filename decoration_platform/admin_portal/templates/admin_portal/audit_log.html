@@ -1,0 +1,30 @@
+{% extends "admin_portal/base.html" %}
+{% block page_title %}Audit log{% endblock %}
+{% block content %}
+<p class="muted small">Append-only record of sensitive admin actions (account changes, role changes, review moderation). Required for accountability; sensitive actions require confirmation.</p>
+<form class="searchbar" method="get" role="search" aria-label="Filter audit log">
+  <label for="audit-action" class="visually-hidden">Filter by action</label>
+  <select id="audit-action" name="action">
+    <option value="">All actions</option>
+    {% for a in actions %}<option value="{{ a }}"{% if action == a %} selected{% endif %}>{{ a }}</option>{% endfor %}
+  </select>
+  <button class="btn">Filter</button>
+</form>
+<div class="card"><div class="table-wrap"><table class="table">
+  <caption class="visually-hidden">Audit log</caption>
+  <thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Summary</th><th scope="col">Target</th><th scope="col">IP</th></tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr>
+      <td><time datetime="{{ e.created_at|date:'c' }}">{{ e.created_at|date:"M d, Y, g:i A" }}</time></td>
+      <td>{{ e.actor_label|default:e.actor|default:"system" }}</td>
+      <td><span class="badge info">{{ e.action }}</span></td>
+      <td>{{ e.summary }}</td>
+      <td>{% if e.target_type %}{{ e.target_type }}{% if e.target_id %} #{{ e.target_id }}{% endif %}{% else %}—{% endif %}</td>
+      <td><span class="small muted">{{ e.ip_address|default:"—" }}</span></td>
+    </tr>
+  {% empty %}<tr><td colspan="6" class="empty">No audit entries yet.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% include "partials/pagination.html" with page_obj=entries querystring_prefix=querystring_prefix %}
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% comment %}
+  Shared shell for the client, owner and admin dashboards.
+
+  Each portal's base.html fills in `nav` and `role_label`.
+
+  Context:  active (string, set by each view), unread_notifications (context
+            processor), user, site
+  Blocks:   role_label, nav, page_title, topbar_actions, content
+{% endcomment %}
+
+{% block robots %}noindex, nofollow{% endblock robots %}
+
+{% block body %}
+
+<div class="dash">
+
+  {# ── Sidebar ─────────────────────────────────────────────────────── #}
+  <a class="skip-link skip-link--dash" href="#main">Skip to main content</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Dashboard menu">
+    <a class="brand" href="{% url 'core:home' %}">
+      {% if site.logo %}
+        <img src="{{ site.logo.url }}" alt="" width="40" height="40">
+      {% else %}
+        <span class="mark" aria-hidden="true">✿</span>
+      {% endif %}
+      <span>{{ site.site_name }}</span>
+    </a>
+
+    <div class="role-wrap"><span class="role-tag">{% block role_label %}{% endblock role_label %}</span></div>
+
+    <nav aria-label="Dashboard sections">
+      {% block nav %}{% endblock nav %}
+      <div class="sep" aria-hidden="true"></div>
+      <a href="{% url 'core:notifications' %}"
+         {% if active == 'notifications' %}class="active" aria-current="page"{% endif %}>
+        <span aria-hidden="true">🔔</span> Notifications
+        {% if unread_notifications %}
+          <span class="count">{{ unread_notifications }}<span class="visually-hidden"> unread</span></span>
+        {% endif %}
+      </a>
+      <a href="{% url 'accounts:profile' %}"
+         {% if active == 'profile' %}class="active" aria-current="page"{% endif %}>
+        <span aria-hidden="true">👤</span> My profile
+      </a>
+      <a href="{% url 'core:home' %}" target="_blank" rel="noopener noreferrer">
+        <span aria-hidden="true">🌐</span> View website<span class="visually-hidden"> (opens in a new tab)</span>
+      </a>
+    </nav>
+
+    <form class="logout" method="post" action="{% url 'accounts:logout' %}">
+      {% csrf_token %}
+      <button type="submit"><span aria-hidden="true">⎋</span> Log out</button>
+    </form>
+  </aside>
+
+  <div class="sidebar-backdrop" data-sidebar-backdrop hidden></div>
+
+  {# ── Main column ─────────────────────────────────────────────────── #}
+  <div class="dash-main">
+    <header class="topbar">
+      <div class="row">
+        <button type="button" class="menu-btn" aria-label="Open menu"
+                aria-controls="sidebar" aria-expanded="false">
+          <span aria-hidden="true">☰</span>
+        </button>
+        <h1>{% block page_title %}Dashboard{% endblock page_title %}</h1>
+      </div>
+      <div class="right">
+        {% block topbar_actions %}{% endblock topbar_actions %}
+        <a class="icon-btn" href="{% url 'core:notifications' %}"
+           aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
+          <span aria-hidden="true">🔔</span>
+          {% if unread_notifications %}<span class="dot" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}
+        </a>
+        <a class="me" href="{% url 'accounts:profile' %}"
+           aria-label="My profile ({{ user.display_name }})">
+          <span class="me-name">{{ user.display_name }}</span>
+          <span class="avatar">
+            {% if user.avatar %}<img src="{{ user.avatar.url }}" alt="" width="38" height="38">{% else %}<span aria-hidden="true">{{ user.initial }}</span>{% endif %}
+          </span>
+        </a>
+      </div>
+    </header>
+
+    <main class="dash-content" id="main" tabindex="-1">
+      {% include "partials/messages.html" %}
+      {% block content %}{% endblock content %}
+    </main>
+  </div>
+
+</div>
+{% endblock body %}

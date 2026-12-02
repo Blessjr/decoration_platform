@@ -1,0 +1,13 @@
+﻿{% extends "client_portal/base.html" %}{% load core_extras %}
+{% block page_title %}My reviews{% endblock %}
+{% block content %}
+<div class="grid g2">
+  {% for r in reviews %}
+  <div class="review-card">
+    <div class="between row"><strong>{{ r.service.name }}</strong>{% if not r.is_visible %}<span class="badge muted">Hidden</span>{% endif %}</div>
+    {% stars r.rating %}
+    <p style="margin:.5rem 0 0">{{ r.comment|linebreaksbr }}</p>
+    <p class="small muted">{{ r.created_at|date:"M d, Y" }}{% if r.is_verified %} · Verified booking{% endif %}</p>
+    {% if r.owner_reply %}<div class="reply"><strong>Owner's reply:</strong> {{ r.owner_reply }}</div>{% endif %}
+  </div>
+  {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big">★</div>You haven't reviewed any service yet.<br>Open a <a href="{% url 'catalog:services' %}">service</a> and share your experience.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=reviews querystring_prefix=querystring_prefix %}{% endblock %}

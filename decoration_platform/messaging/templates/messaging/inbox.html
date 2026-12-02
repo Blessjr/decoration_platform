@@ -1,0 +1,27 @@
+﻿{% extends base_template %}
+{% block page_title %}Messages{% endblock %}
+{% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'messaging:start' %}"><span aria-hidden="true">+</span> New message</a>{% endblock %}
+{% block content %}
+<div class="card">
+  {% if conversations %}
+  <ul class="list-reset" style="list-style:none;padding:0;margin:0">
+    {% for c in conversations %}
+      <li class="list-row" style="padding:.9rem 0">
+        <span class="avatar" aria-hidden="true">{{ c.client.initial }}</span>
+        <span class="grow">
+          <strong>{% if c.subject %}{{ c.subject }}{% else %}Conversation with {{ c.client.display_name }}{% endif %}</strong>
+          <span class="small muted" style="display:block">
+            {% if c.booking %}{{ c.booking.service.name }} · {{ c.booking.reference }} · {% endif %}{{ c.updated_at|timesince }} ago
+          </span>
+          {% if c.last_message %}<span class="small" style="display:block;margin-top:.2rem">{{ c.last_message.body|truncatechars:90 }}</span>{% endif %}
+        </span>
+        {% if c.unread %}<span class="badge info">{{ c.unread }} new<span class="visually-hidden"> unread</span></span>{% endif %}
+        <a class="btn btn-soft btn-sm" href="{% url 'messaging:thread' c.pk %}">Open<span class="visually-hidden"> conversation</span></a>
+      </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty"><div class="big" aria-hidden="true">💬</div>No messages yet.<br><a class="btn btn-brand btn-sm mt-md" href="{% url 'messaging:start' %}">Start a conversation</a></div>
+  {% endif %}
+</div>
+{% endblock %}

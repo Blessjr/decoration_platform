@@ -1,0 +1,26 @@
+{% comment %}
+  Accessible pagination. Context: page_obj (Django Page), querystring_prefix (str),
+  param (str, default "page").
+{% endcomment %}
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="pagination" aria-label="Pagination">
+  {% with param=param|default:"page" %}
+  {% if page_obj.has_previous %}
+    <a href="?{{ querystring_prefix }}{{ param }}=1" aria-label="First page">« First</a>
+    <a href="?{{ querystring_prefix }}{{ param }}={{ page_obj.previous_page_number }}" rel="prev" aria-label="Previous page">‹ Previous</a>
+  {% else %}
+    <span class="disabled" aria-hidden="true">« First</span><span class="disabled" aria-hidden="true">‹ Previous</span>
+  {% endif %}
+
+  <span class="current" aria-current="page">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+  <span class="pagination-info visually-hidden">{{ page_obj.paginator.count }} total results</span>
+
+  {% if page_obj.has_next %}
+    <a href="?{{ querystring_prefix }}{{ param }}={{ page_obj.next_page_number }}" rel="next" aria-label="Next page">Next ›</a>
+    <a href="?{{ querystring_prefix }}{{ param }}={{ page_obj.paginator.num_pages }}" aria-label="Last page">Last »</a>
+  {% else %}
+    <span class="disabled" aria-hidden="true">Next ›</span><span class="disabled" aria-hidden="true">Last »</span>
+  {% endif %}
+  {% endwith %}
+</nav>
+{% endif %}

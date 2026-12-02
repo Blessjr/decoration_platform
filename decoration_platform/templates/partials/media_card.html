@@ -1,0 +1,33 @@
+﻿{% comment %}
+  One portfolio item (photo, video or snapshot) for the public gallery and home page.
+
+  Context:  item  PortfolioItem
+  Fields:   title, service, media_type, is_video, embed_url, media_file, thumbnail
+{% endcomment %}
+<div class="media">
+  {% if item.is_video %}
+    {% if item.embed_url %}
+      <iframe src="{{ item.embed_url }}" title="{{ item.title }}" loading="lazy"
+              referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    {% elif item.media_file %}
+      <video controls preload="metadata" aria-label="{{ item.title }}"
+             {% if item.thumbnail %}poster="{{ item.thumbnail.url }}"{% endif %}>
+        <source src="{{ item.media_file.url }}">
+        Your browser does not support embedded video.
+      </video>
+    {% endif %}
+  {% elif item.media_file %}
+    <img src="{{ item.media_file.url }}" alt="{{ item.title }}" loading="lazy">
+  {% endif %}
+
+  <span class="tag">
+    {% if item.is_video %}<span aria-hidden="true">▶</span> Video
+    {% elif item.media_type == 'SNAPSHOT' %}<span aria-hidden="true">📸</span> Behind the scenes
+    {% else %}Our work{% endif %}
+  </span>
+
+  <div class="cap">
+    <strong>{{ item.title }}</strong>
+    {% if item.service %}<br><span class="sub">{{ item.service.name }}</span>{% endif %}
+  </div>
+</div>

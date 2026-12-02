@@ -1,0 +1,63 @@
+﻿from django import forms
+from django.contrib.auth.forms import UserCreationForm
+from django.utils.safestring import mark_safe
+
+from .models import User
+
+
+class RegisterForm(UserCreationForm):
+    """Public registration. Always creates CLIENT accounts."""
+
+    email = forms.EmailField(
+        required=True,
+        label="Email address",
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "placeholder": "you@example.com"}),
+    )
+    first_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"autocomplete": "given-name"}))
+    last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"autocomplete": "family-name"}))
+    phone = forms.CharField(
+        max_length=30, required=False, label="Phone number",
+        widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel", "placeholder": "+1 (555) 123-4567"}),
+    )
+
+    agree_terms = forms.BooleanField(
+        required=True,
+        label=mark_safe(
+            'I agree to the <a href="/terms/" target="_blank" rel="noopener">Terms of Service</a> '
+            'and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>'
+        ),
+        error_messages={"required": "You must agree to the Terms and Privacy Policy to create an account."},
+    )
+
+    class Meta:
+        model = User
+        fields = ("username", "first_name", "last_name", "email", "phone", "password1", "password2")
+        widgets = {"username": forms.TextInput(attrs={"autocomplete": "username"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # WCAG 2.2 1.3.5 + 1.3.6: help password managers + autofill.
+        self.fields["password1"].widget.attrs["autocomplete"] = "new-password"
+        self.fields["password2"].widget.attrs["autocomplete"] = "new-password"
+        self.fields["username"].widget.attrs.setdefault("autocomplete", "username")
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.role = User.Role.CLIENT
+        user.is_staff = False
+        user.is_superuser = False
+        if commit:
+            user.save()
+        return user
+
+
+class ProfileForm(forms.ModelForm):
+    class Meta:
+        model = User
+        fields = ("first_name", "last_name", "email", "phone", "avatar")
+
+    def clean_avatar(self):
+        f = self.cleaned_data.get("avatar")
+        if f and hasattr(f, "size") and f.size > 3 * 1024 * 1024:
+            raise forms.ValidationError("Profile picture must be under 3 MB.")
+        return f

@@ -1,0 +1,21 @@
+﻿{% extends "client_portal/base.html" %}{% load core_extras %}
+{% block page_title %}My bookings{% endblock %}
+{% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'catalog:services' %}">+ New booking</a>{% endblock %}
+{% block content %}
+<div class="filters">
+  <a href="{% url 'client_portal:booking_list' %}" class="{% if not status %}on{% endif %}">All</a>
+  {% for value, label in statuses %}<a href="?status={{ value }}" class="{% if status == value %}on{% endif %}">{{ label }}</a>{% endfor %}
+</div>
+<div class="grid g2">
+  {% for booking in bookings %}
+  <div class="bcard">
+    <div class="top"><div><div class="name">{{ booking.service.name }}</div><span class="small muted">{{ booking.reference }}</span></div>{% include "partials/booking_badge.html" %}</div>
+    <div class="body">
+      <div><div class="k">Date</div><div class="v">{{ booking.event_date|date:"D, M d, Y" }}{% if booking.event_time %} · {{ booking.event_time|time:"g:i A" }}{% endif %}</div></div>
+      <div><div class="k">Location</div><div class="v">{{ booking.event_location }}</div></div>
+      <div><div class="k">Quoted price</div><div class="v">{% if booking.quoted_price is not None %}{{ booking.quoted_price|money }}{% else %}—{% endif %}</div></div>
+      <div><div class="k">Sent</div><div class="v">{{ booking.created_at|date:"M d, Y, g:i A" }}</div></div>
+    </div>
+    <div class="foot"><a class="btn btn-soft btn-sm" href="{% url 'client_portal:booking_detail' booking.pk %}">View details</a></div>
+  </div>
+  {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big">📅</div>No bookings{% if status %} with this status{% endif %}.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=bookings querystring_prefix=querystring_prefix %}{% endblock %}
