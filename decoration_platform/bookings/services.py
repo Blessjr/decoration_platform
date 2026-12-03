@@ -80,6 +80,6 @@ def add_review(client, service, rating, comment):
     done = Booking.objects.filter(client=client, service=service, status=Booking.Status.COMPLETED).first()
     review = Review.objects.create(service=service, client=client, booking=done, rating=rating,
                                    comment=comment, is_verified=bool(done))
-    notify_roles(["OWNER"], f"New {rating}★ review on {service.name} from {client.display_name}.",
+    notify_roles(["OWNER"], f"New {rating}-star review on {service.name} from {client.display_name}.",
                  reverse("owner_portal:reviews"))
     return review

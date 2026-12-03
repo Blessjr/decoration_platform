@@ -32,7 +32,7 @@
         {% if booking.is_open %}
         <form method="post" action="{% url 'client_portal:booking_cancel' booking.pk %}">{% csrf_token %}<button class="btn btn-danger btn-sm" data-confirm="Cancel this booking?">Cancel booking</button></form>
         {% endif %}
-        {% if booking.status == 'COMPLETED' and not has_review %}<a class="btn btn-brand btn-sm" href="{% url 'client_portal:review_create' booking.service_id %}">★ Leave a review</a>{% endif %}
+        {% if booking.status == 'COMPLETED' and not has_review %}<a class="btn btn-brand btn-sm" href="{% url 'client_portal:review_create' booking.service_id %}">{% include "partials/icon.html" with icon="star" %} Leave a review</a>{% endif %}
         {% if has_review %}<span class="muted small">You reviewed this service ✓</span>{% endif %}
         <a class="btn btn-ghost btn-sm" href="{% url 'catalog:detail' booking.service_id %}">View service</a>
       </div>

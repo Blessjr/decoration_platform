@@ -5,21 +5,21 @@
   <section class="cb-panel" hidden role="dialog" aria-modal="false" aria-label="Chat assistant" aria-labelledby="cb-title">
     <header class="cb-head">
       <div><strong id="cb-title">{{ site.site_name }}</strong><span>Virtual assistant · replies instantly</span></div>
-      <button type="button" class="cb-close" aria-label="Close chat"><span aria-hidden="true">×</span></button>
+      <button type="button" class="cb-close" aria-label="Close chat">{% include "partials/icon.html" with icon="close" %}</button>
     </header>
     <div class="cb-log" role="log" aria-live="polite" aria-atomic="false" tabindex="0" aria-label="Conversation"></div>
     <form class="cb-form" autocomplete="off">
       <label class="visually-hidden" for="cb-input">Your message</label>
       <input id="cb-input" class="cb-input" type="text" maxlength="500" placeholder="Ask about services, prices, booking…" aria-label="Your message">
       <label class="cb-attach" aria-label="Attach an inspiration photo" title="Attach a photo">
-        <span aria-hidden="true">📎</span>
+        {% include "partials/icon.html" with icon="paperclip" %}
         <input type="file" class="cb-image" accept="image/*" aria-label="Attach an inspiration photo">
       </label>
-      <button type="submit" aria-label="Send message"><span aria-hidden="true">➤</span></button>
+      <button type="submit" aria-label="Send message" class="cb-send">{% include "partials/icon.html" with icon="send" %}</button>
     </form>
   </section>
   <button type="button" class="cb-toggle" aria-expanded="false" aria-controls="chatbot" aria-label="Open chat assistant">
-    <span aria-hidden="true">💬</span>
+    {% include "partials/icon.html" with icon="chat" %}
   </button>
 </div>
 <script src="{% static 'chatbot/chatbot.js' %}" defer></script>

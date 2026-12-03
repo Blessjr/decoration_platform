@@ -6,7 +6,7 @@
   <div class="grid g2" style="align-items:start">
     <div>
       <div class="media" style="background:#f0e2cb">
-        {% if service.cover_image %}<img src="{{ service.cover_image.url }}" alt="{{ service.name }}">{% else %}<div style="aspect-ratio:4/3;display:grid;place-items:center;font-size:5rem" aria-hidden="true">🎀</div>{% endif %}
+        {% if service.cover_image %}<img src="{{ service.cover_image.url }}" alt="{{ service.name }}">{% else %}<div style="aspect-ratio:4/3;display:grid;place-items:center" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</div>{% endif %}
       </div>
     </div>
     <div class="stack">

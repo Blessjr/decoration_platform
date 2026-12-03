@@ -2,8 +2,8 @@
 {% block title %}Home{% endblock %}
 {% block content %}
 <section class="hero {% if site.hero_image %}has-img{% endif %}" {% if site.hero_image %}style="background-image:url('{{ site.hero_image.url }}')"{% endif %} aria-label="Introduction">
-  <div class="container">
-    <p class="eyebrow">All types of decoration</p>
+  <div class="container page-reveal">
+    <p class="eyebrow">Decoration, made personal</p>
     <h1>{{ site.tagline|default:site.site_name }}</h1>
     <p class="lead">From events to homes and rentals — explore every kind of decoration, pick a package, and send a booking request in minutes. We reply directly in your dashboard.</p>
     <div class="row" style="margin-top:1.5rem">
@@ -15,15 +15,15 @@
 </section>
 
 <div class="container">
-  <section class="section" aria-labelledby="services-title">
+  <section class="section page-reveal--delay" aria-labelledby="services-title">
     <div class="section-head"><div><p class="eyebrow">What we do</p><h2 id="services-title">Our services</h2></div><a href="{% url 'catalog:services' %}">View all →</a></div>
     <div class="grid g3">
       {% for service in services %}{% include "catalog/_service_card.html" %}
-      {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big" aria-hidden="true">🎈</div>Services will appear here soon.</div>{% endfor %}
+      {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</div>Services will appear here soon.</div>{% endfor %}
     </div>
   </section>
 
-  <section class="section" aria-labelledby="portfolio-title">
+  <section class="section page-reveal--delay" aria-labelledby="portfolio-title">
     <div class="section-head"><div><p class="eyebrow">Portfolio</p><h2 id="portfolio-title">Fresh from our latest events</h2></div><a href="{% url 'catalog:gallery' %}">Open gallery →</a></div>
     <div class="masonry">
       {% for item in portfolio %}{% include "partials/media_card.html" %}
@@ -31,7 +31,7 @@
     </div>
   </section>
 
-  <section class="section" aria-labelledby="testimonials-title">
+  <section class="section page-reveal--delay" aria-labelledby="testimonials-title">
     <div class="section-head"><div><p class="eyebrow">Testimonials</p><h2 id="testimonials-title">What our clients say</h2></div><a href="{% url 'core:reviews' %}">All reviews →</a></div>
     <div class="grid g3">
       {% for r in reviews %}{% include "core/_review_card.html" %}
@@ -42,7 +42,7 @@
   <section class="section" aria-labelledby="cta-title">
     <div class="card center" style="padding:clamp(1.75rem,5vw,2.75rem)">
       <h2 id="cta-title">Ready to decorate your next event?</h2>
-      <p class="muted">Create a free account, choose a service and send your request. You can also ask our chat assistant anything <span aria-hidden="true">💬</span></p>
+      <p class="muted">Create a free account, choose a service and send your request. You can also ask our chat assistant anything {% include "partials/icon.html" with icon="chat" %}</p>
       {% if user.is_authenticated %}<a class="btn btn-brand btn-lg" href="{% url 'catalog:services' %}">Book a service</a>
       {% else %}<a class="btn btn-brand btn-lg" href="{% url 'accounts:register' %}">Create my account</a>{% endif %}
     </div>

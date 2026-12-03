@@ -1,7 +1,7 @@
 {% load core_extras %}
 <article class="svc">
   <a class="cover" href="{% url 'catalog:detail' service.pk %}" aria-label="{{ service.name }} details">
-    {% if service.cover_image %}<img src="{{ service.cover_image.url }}" alt="" loading="lazy" width="480" height="360">{% else %}<span aria-hidden="true">🛎️</span>{% endif %}
+    {% if service.cover_image %}<img src="{{ service.cover_image.url }}" alt="" loading="lazy" width="480" height="360">{% else %}<span aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</span>{% endif %}
   </a>
   <div class="body">
     {% if service.category %}<span class="small muted">{{ service.category.name }}</span>{% endif %}

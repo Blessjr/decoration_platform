@@ -137,7 +137,7 @@ class Command(BaseCommand):
                                                 (4, "Beautiful work and very professional. Setup finished on time.")]):
                 Review.objects.get_or_create(service=b.service, client=b.client, defaults={
                     "booking": b, "rating": rating, "comment": text, "is_verified": True,
-                    "owner_reply": "Thank you so much, it was a pleasure! 💐" if rating == 5 else ""})
+                    "owner_reply": "Thank you so much, it was a pleasure!" if rating == 5 else ""})
 
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
         self.stdout.write("Logins (password for all: Demo12345!):  admin / owner / client1 … client4")

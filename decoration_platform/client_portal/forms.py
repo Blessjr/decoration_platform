@@ -34,7 +34,7 @@ class BookingForm(forms.ModelForm):
 
 
 class ReviewForm(forms.ModelForm):
-    rating = forms.TypedChoiceField(choices=[(i, f"{i} ★") for i in range(5, 0, -1)], coerce=int,
+    rating = forms.TypedChoiceField(choices=[(i, f"{i} out of 5") for i in range(5, 0, -1)], coerce=int,
                                     widget=forms.RadioSelect)
 
     class Meta:

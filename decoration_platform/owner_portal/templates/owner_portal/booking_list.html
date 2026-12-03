@@ -93,7 +93,7 @@
     </article>
   {% empty %}
     <div class="empty card col-full" role="status">
-      <div class="big" aria-hidden="true">📭</div>
+      <div class="big" aria-hidden="true">{% include "partials/icon.html" with icon="mail" %}</div>
       No bookings found.
     </div>
   {% endfor %}

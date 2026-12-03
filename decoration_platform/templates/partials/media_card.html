@@ -22,7 +22,7 @@
 
   <span class="tag">
     {% if item.is_video %}<span aria-hidden="true">▶</span> Video
-    {% elif item.media_type == 'SNAPSHOT' %}<span aria-hidden="true">📸</span> Behind the scenes
+    {% elif item.media_type == 'SNAPSHOT' %}{% include "partials/icon.html" with icon="camera" %} Behind the scenes
     {% else %}Our work{% endif %}
   </span>
 

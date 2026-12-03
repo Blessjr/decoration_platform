@@ -12,35 +12,35 @@
 {% block nav %}
   <a href="{% url 'owner_portal:dashboard' %}"
      {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}>
-    <span aria-hidden="true">▦</span> Overview
+    {% include "partials/icon.html" with icon="grid" %} Overview
   </a>
   <a href="{% url 'owner_portal:booking_list' %}"
      {% if active == 'bookings' %}class="active" aria-current="page"{% endif %}>
-    <span aria-hidden="true">📅</span> Bookings
+    {% include "partials/icon.html" with icon="calendar" %} Bookings
   </a>
   <a href="{% url 'owner_portal:calendar' %}"
      {% if active == 'calendar' %}class="active" aria-current="page"{% endif %}>
-    <span aria-hidden="true">🗓</span> Calendar
+    {% include "partials/icon.html" with icon="calendar" %} Calendar
   </a>
   <a href="{% url 'owner_portal:service_list' %}"
      {% if active == 'services' %}class="active" aria-current="page"{% endif %}>
-    <span aria-hidden="true">✿</span> Services
+    {% include "partials/icon.html" with icon="party" %} Services
   </a>
   <a href="{% url 'owner_portal:portfolio_list' %}"
      {% if active == 'portfolio' %}class="active" aria-current="page"{% endif %}>
-    <span aria-hidden="true">📷</span> Photos &amp; videos
+    {% include "partials/icon.html" with icon="camera" %} Photos &amp; videos
   </a>
   <a href="{% url 'owner_portal:reviews' %}"
      {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}>
-    <span aria-hidden="true">★</span> Reviews
+    {% include "partials/icon.html" with icon="star" %} Reviews
   </a>
   <a href="{% url 'messaging:inbox' %}"
      {% if active == 'messages' %}class="active" aria-current="page"{% endif %}>
-    <span aria-hidden="true">💬</span> Messages
+    {% include "partials/icon.html" with icon="chat" %} Messages
   </a>
   <a href="{% url 'chatbot:manage' %}"
      {% if active == 'chatbot' %}class="active" aria-current="page"{% endif %}>
-    <span aria-hidden="true">💬</span> Chatbot
+    {% include "partials/icon.html" with icon="chat" %} Chatbot
   </a>
   <a href="{% url 'owner_portal:branding' %}"
      {% if active == 'branding' %}class="active" aria-current="page"{% endif %}>

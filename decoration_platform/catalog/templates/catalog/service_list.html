@@ -16,7 +16,7 @@
   </div>
   <div class="grid g3">
     {% for service in services %}{% include "catalog/_service_card.html" %}
-    {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big" aria-hidden="true">🔍</div>No services found.</div>{% endfor %}
+    {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big" aria-hidden="true">{% include "partials/icon.html" with icon="search" %}</div>No services found.</div>{% endfor %}
   </div>
   {% include "partials/pagination.html" with page_obj=services querystring_prefix=querystring_prefix %}
 </div>

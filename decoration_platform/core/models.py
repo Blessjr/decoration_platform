@@ -23,7 +23,7 @@ class SiteSettings(models.Model):
     tiktok_url = models.URLField(blank=True)
     chatbot_enabled = models.BooleanField(default=True)
     chatbot_welcome = models.CharField(
-        max_length=240, default="Hello! 👋 I'm the virtual assistant. Ask me about our services, prices or how to book."
+        max_length=240, default="Hello! I'm the virtual assistant. Ask me about our services, prices or how to book."
     )
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -17,7 +17,7 @@
       <span class="grow"><strong>{{ n.message }}</strong><span class="small muted" style="display:block">{{ n.created_at|timesince }} ago</span></span>
     </div>
     {% endif %}
-  {% empty %}<div class="empty"><div class="big" aria-hidden="true">🔔</div>You're all caught up.</div>{% endfor %}
+  {% empty %}<div class="empty"><div class="big" aria-hidden="true">{% include "partials/icon.html" with icon="bell" %}</div>You're all caught up.</div>{% endfor %}
 </div>
 {% include "partials/pagination.html" with page_obj=items querystring_prefix=querystring_prefix %}
 {% endblock %}

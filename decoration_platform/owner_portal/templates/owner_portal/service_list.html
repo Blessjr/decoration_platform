@@ -45,7 +45,7 @@
               {% if s.cover_image %}
                 <img class="thumb" src="{{ s.cover_image.url }}" alt="" width="54" height="54" loading="lazy">
               {% else %}
-                <div class="avatar thumb" aria-hidden="true">🎀</div>
+                <div class="avatar thumb" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</div>
               {% endif %}
             </td>
             <td>

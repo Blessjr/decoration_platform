@@ -83,7 +83,7 @@ class Migration(migrations.Migration):
                 (
                     "chatbot_welcome",
                     models.CharField(
-                        default="Hello! 👋 I'm the virtual assistant. Ask me about our services, prices or how to book.",
+                        default="Hello! I'm the virtual assistant. Ask me about our services, prices or how to book.",
                         max_length=240,
                     ),
                 ),

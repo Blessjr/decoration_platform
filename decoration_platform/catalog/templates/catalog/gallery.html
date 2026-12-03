@@ -9,4 +9,4 @@
   </div>
   <div class="masonry">
     {% for item in items %}{% include "partials/media_card.html" %}
-    {% empty %}<div class="empty card"><div class="big">📷</div>Nothing here yet.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=items querystring_prefix=querystring_prefix %}</div>{% endblock %}
+    {% empty %}<div class="empty card"><div class="big">{% include "partials/icon.html" with icon="camera" %}</div>Nothing here yet.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=items querystring_prefix=querystring_prefix %}</div>{% endblock %}

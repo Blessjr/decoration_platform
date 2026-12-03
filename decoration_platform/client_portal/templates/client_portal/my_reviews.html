@@ -10,4 +10,4 @@
     <p class="small muted">{{ r.created_at|date:"M d, Y" }}{% if r.is_verified %} · Verified booking{% endif %}</p>
     {% if r.owner_reply %}<div class="reply"><strong>Owner's reply:</strong> {{ r.owner_reply }}</div>{% endif %}
   </div>
-  {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big">★</div>You haven't reviewed any service yet.<br>Open a <a href="{% url 'catalog:services' %}">service</a> and share your experience.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=reviews querystring_prefix=querystring_prefix %}{% endblock %}
+  {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big">{% include "partials/icon.html" with icon="star" %}</div>You haven't reviewed any service yet.<br>Open a <a href="{% url 'catalog:services' %}">service</a> and share your experience.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=reviews querystring_prefix=querystring_prefix %}{% endblock %}

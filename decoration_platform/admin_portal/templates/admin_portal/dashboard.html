@@ -3,16 +3,16 @@
 {% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'admin_portal:user_create' %}">+ Create account</a>{% endblock %}
 {% block content %}
 <div class="grid g4">
-  <div class="stat hl"><div class="ico">👥</div><div><div class="num">{{ user_counts.clients }}</div><div class="lbl">Clients</div></div></div>
-  <div class="stat"><div class="ico">🧑‍🎨</div><div><div class="num">{{ user_counts.owners }}</div><div class="lbl">Owners</div></div></div>
-  <div class="stat"><div class="ico">🛡</div><div><div class="num">{{ user_counts.admins }}</div><div class="lbl">Admins</div></div></div>
-  <div class="stat"><div class="ico">🚫</div><div><div class="num">{{ user_counts.inactive }}</div><div class="lbl">Deactivated</div></div></div>
+  <div class="stat hl"><div class="ico">{% include "partials/icon.html" with icon="users" %}</div><div><div class="num">{{ user_counts.clients }}</div><div class="lbl">Clients</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="user" %}</div><div><div class="num">{{ user_counts.owners }}</div><div class="lbl">Owners</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="shield" %}</div><div><div class="num">{{ user_counts.admins }}</div><div class="lbl">Admins</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="ban" %}</div><div><div class="num">{{ user_counts.inactive }}</div><div class="lbl">Deactivated</div></div></div>
 </div>
 <div class="grid g4" style="margin-top:1.25rem">
-  <div class="stat"><div class="ico">📅</div><div><div class="num">{{ booking_counts.total }}</div><div class="lbl">Bookings total</div></div></div>
-  <div class="stat"><div class="ico">⏳</div><div><div class="num">{{ booking_counts.pending }}</div><div class="lbl">Pending</div></div></div>
-  <div class="stat"><div class="ico">📈</div><div><div class="num">{{ booking_counts.last30 }}</div><div class="lbl">Last 30 days</div></div></div>
-  <div class="stat"><div class="ico">🎉</div><div><div class="num">{{ booking_counts.completed }}</div><div class="lbl">Completed</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="calendar" %}</div><div><div class="num">{{ booking_counts.total }}</div><div class="lbl">Bookings total</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="clock" %}</div><div><div class="num">{{ booking_counts.pending }}</div><div class="lbl">Pending</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="trending" %}</div><div><div class="num">{{ booking_counts.last30 }}</div><div class="lbl">Last 30 days</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="check" %}</div><div><div class="num">{{ booking_counts.completed }}</div><div class="lbl">Completed</div></div></div>
 </div>
 
 <div class="grid g2" style="margin-top:1.25rem">

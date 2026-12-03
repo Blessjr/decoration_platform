@@ -21,7 +21,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <div class="empty"><div class="big" aria-hidden="true">💬</div>No messages yet.<br><a class="btn btn-brand btn-sm mt-md" href="{% url 'messaging:start' %}">Start a conversation</a></div>
+  <div class="empty"><div class="big" aria-hidden="true">{% include "partials/icon.html" with icon="chat" %}</div>No messages yet.<br><a class="btn btn-brand btn-sm mt-md" href="{% url 'messaging:start' %}">Start a conversation</a></div>
   {% endif %}
 </div>
 {% endblock %}

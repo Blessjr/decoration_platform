@@ -110,7 +110,7 @@ def local_answer(question):
     if intent == "greeting":
         return {"reply": site.chatbot_welcome, "source": "intent", "links": []}
     if intent == "thanks":
-        return {"reply": "You're welcome! Let me know if there is anything else I can help with. 😊", "source": "intent", "links": []}
+        return {"reply": "You're welcome! Let me know if there is anything else I can help with.", "source": "intent", "links": []}
     if intent == "booking":
         return {"reply": ("Booking is easy:\n1. Choose a service.\n2. Create a free account (or log in).\n"
                           "3. Fill in your event date, place and details.\n4. The owner reviews your request and accepts or declines it — "
@@ -126,9 +126,9 @@ def local_answer(question):
         return {"reply": "Prices depend on your event. Send a booking request and the owner will quote you.", "source": "intent", "links": []}
     if intent == "contact":
         bits = [b for b in [
-            f"📞 {site.contact_phone}" if site.contact_phone else "",
+            f"Phone: {site.contact_phone}" if site.contact_phone else "",
             f"✉️ {site.contact_email}" if site.contact_email else "",
-            f"📍 {site.address}" if site.address else "",
+            f"Address: {site.address}" if site.address else "",
             f"WhatsApp: {site.whatsapp}" if site.whatsapp else ""] if b]
         txt = "You can reach us here:\n" + "\n".join(bits) if bits else "Please use the contact page to reach us."
         return {"reply": txt, "source": "intent", "links": _links(("Contact page", reverse("core:contact")))}

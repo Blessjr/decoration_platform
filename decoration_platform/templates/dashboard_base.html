@@ -23,8 +23,8 @@
     <a class="brand" href="{% url 'core:home' %}">
       {% if site.logo %}
         <img src="{{ site.logo.url }}" alt="" width="40" height="40">
-      {% else %}
-        <span class="mark" aria-hidden="true">✿</span>
+        {% else %}
+        <span class="mark" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</span>
       {% endif %}
       <span>{{ site.site_name }}</span>
     </a>
@@ -36,23 +36,23 @@
       <div class="sep" aria-hidden="true"></div>
       <a href="{% url 'core:notifications' %}"
          {% if active == 'notifications' %}class="active" aria-current="page"{% endif %}>
-        <span aria-hidden="true">🔔</span> Notifications
+        <span aria-hidden="true">{% include "partials/icon.html" with icon="bell" %}</span> Notifications
         {% if unread_notifications %}
           <span class="count">{{ unread_notifications }}<span class="visually-hidden"> unread</span></span>
         {% endif %}
       </a>
       <a href="{% url 'accounts:profile' %}"
          {% if active == 'profile' %}class="active" aria-current="page"{% endif %}>
-        <span aria-hidden="true">👤</span> My profile
+        <span aria-hidden="true">{% include "partials/icon.html" with icon="user" %}</span> My profile
       </a>
       <a href="{% url 'core:home' %}" target="_blank" rel="noopener noreferrer">
-        <span aria-hidden="true">🌐</span> View website<span class="visually-hidden"> (opens in a new tab)</span>
+        <span aria-hidden="true">{% include "partials/icon.html" with icon="globe" %}</span> View website<span class="visually-hidden"> (opens in a new tab)</span>
       </a>
     </nav>
 
     <form class="logout" method="post" action="{% url 'accounts:logout' %}">
       {% csrf_token %}
-      <button type="submit"><span aria-hidden="true">⎋</span> Log out</button>
+      <button type="submit"><span aria-hidden="true">{% include "partials/icon.html" with icon="logout" %}</span> Log out</button>
     </form>
   </aside>
 
@@ -64,7 +64,7 @@
       <div class="row">
         <button type="button" class="menu-btn" aria-label="Open menu"
                 aria-controls="sidebar" aria-expanded="false">
-          <span aria-hidden="true">☰</span>
+          {% include "partials/icon.html" with icon="menu" %}
         </button>
         <h1>{% block page_title %}Dashboard{% endblock page_title %}</h1>
       </div>
@@ -72,7 +72,7 @@
         {% block topbar_actions %}{% endblock topbar_actions %}
         <a class="icon-btn" href="{% url 'core:notifications' %}"
            aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
-          <span aria-hidden="true">🔔</span>
+          <span aria-hidden="true">{% include "partials/icon.html" with icon="bell" %}</span>
           {% if unread_notifications %}<span class="dot" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}
         </a>
         <a class="me" href="{% url 'accounts:profile' %}"

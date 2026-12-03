@@ -56,7 +56,7 @@
     </article>
   {% empty %}
     <div class="empty card" role="status">
-      <div class="big" aria-hidden="true">★</div>
+      <div class="big" aria-hidden="true">{% include "partials/icon.html" with icon="star" %}</div>
       No reviews yet.
     </div>
   {% endfor %}
