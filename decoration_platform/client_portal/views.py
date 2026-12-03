@@ -1,5 +1,8 @@
+import uuid
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -20,8 +23,13 @@ def dashboard(request):
         "accepted": bookings.filter(status=Booking.Status.ACCEPTED).count(),
         "completed": bookings.filter(status=Booking.Status.COMPLETED).count(),
     }
-    to_review = [b for b in bookings.filter(status=Booking.Status.COMPLETED)
-                 if not Review.objects.filter(client=request.user, service=b.service).exists()]
+    completed = bookings.filter(status=Booking.Status.COMPLETED)
+    reviewed_service_ids = set(
+        Review.objects.filter(
+            client=request.user, service_id__in=completed.values("service_id")
+        ).values_list("service_id", flat=True)
+    )
+    to_review = [b for b in completed if b.service_id not in reviewed_service_ids]
     upcoming = bookings.filter(status=Booking.Status.ACCEPTED).order_by("event_date")[:3]
     featured = Service.objects.filter(is_active=True)[:3]
     return render(request, "client_portal/dashboard.html", {
@@ -33,15 +41,45 @@ def dashboard(request):
 def booking_create(request, service_id):
     from .forms import BookingForm
     service = get_object_or_404(Service, pk=service_id, is_active=True)
+    # Resolve a retried submit before ModelForm's unique validation would turn
+    # the duplicate key into a form error instead of a redirect.
+    if request.method == "POST" and request.POST.get("idempotency_key"):
+        try:
+            posted_key = uuid.UUID(request.POST["idempotency_key"])
+        except (ValueError, TypeError):
+            posted_key = None
+        if posted_key:
+            existing = Booking.objects.filter(
+                client=request.user, idempotency_key=posted_key
+            ).first()
+            if existing:
+                return redirect("client_portal:booking_detail", pk=existing.pk)
     form = BookingForm(request.POST or None, initial={"contact_phone": request.user.phone})
     if request.method == "POST" and form.is_valid():
+        key = form.cleaned_data.get("idempotency_key")
+        if key and Booking.objects.filter(client=request.user, idempotency_key=key).exists():
+            existing = Booking.objects.filter(client=request.user, idempotency_key=key).first()
+            return redirect("client_portal:booking_detail", pk=existing.pk)
         booking = form.save(commit=False)
         booking.client = request.user
         booking.service = service
-        booking.save()
-        booking_services.submit_booking(booking)
-        messages.success(request, "Your booking request was sent! The owner will accept or decline it soon.")
-        return redirect("client_portal:booking_detail", pk=booking.pk)
+        booking.idempotency_key = key
+        try:
+            with transaction.atomic():
+                booking.save()
+        except IntegrityError:
+            # A retried POST won the race; send the client to the booking that exists.
+            existing = (
+                Booking.objects.filter(client=request.user, idempotency_key=key).first()
+                if key else None
+            )
+            if existing:
+                return redirect("client_portal:booking_detail", pk=existing.pk)
+            form.add_error(None, "This booking request was already submitted.")
+        else:
+            booking_services.submit_booking(booking)
+            messages.success(request, "Your booking request was sent! The owner will accept or decline it soon.")
+            return redirect("client_portal:booking_detail", pk=booking.pk)
     return render(request, "client_portal/booking_form.html", {"form": form, "service": service, "active": "book"})
 
 

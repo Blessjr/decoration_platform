@@ -1,5 +1,6 @@
 import logging
 
+from django.conf import settings
 from django.core.mail import send_mail
 
 from .models import Notification
@@ -25,14 +26,26 @@ def notify_roles(roles, message, link=""):
         notify(user, message, link)
 
 
+def client_ip(request):
+    """Return the caller's IP address without trusting spoofable headers by default.
+
+    ``X-Forwarded-For`` is only honoured when ``TRUST_X_FORWARDED_FOR`` is on,
+    i.e. the deployment sits behind a proxy that overwrites the header.
+    """
+    if request is None:
+        return ""
+    if getattr(settings, "TRUST_X_FORWARDED_FOR", False):
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR", "") or ""
+
+
 def audit(actor, action, summary, *, target=None, target_type="", target_id="", request=None, metadata=None):
     """Append an audit-log entry for sensitive actions. Never raises."""
     try:
         from .models import AuditLog
-        ip = ""
-        if request is not None:
-            xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
-            ip = (xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR", "")) or ""
+        ip = client_ip(request)
         actor_label = ""
         if actor is not None:
             actor_label = getattr(actor, "display_name", None) or getattr(actor, "username", "") or str(actor)

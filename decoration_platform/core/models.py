@@ -80,8 +80,17 @@ class Notification(models.Model):
         return f"{self.user} — {self.message[:40]}"
 
 
+class AuditLogQuerySet(models.QuerySet):
+    """Reject bulk edits; deletion stays available for the retention command."""
+
+    def update(self, **kwargs):
+        raise ValueError("Audit log entries are append-only and cannot be modified.")
+
+
 class AuditLog(models.Model):
     """Append-only record of sensitive actions (WCAG-irrelevant, security/audit)."""
+
+    objects = AuditLogQuerySet.as_manager()
 
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_entries", db_index=True)
     actor_label = models.CharField(max_length=150, blank=True)
@@ -101,3 +110,9 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"{self.actor_label or self.actor} · {self.action} · {self.summary[:50]}"
+
+    def save(self, *args, **kwargs):
+        """Block in-place edits (retention deletes old rows)."""
+        if not self._state.adding and not kwargs.get("force_insert"):
+            raise ValueError("Audit log entries are append-only and cannot be modified.")
+        super().save(*args, **kwargs)

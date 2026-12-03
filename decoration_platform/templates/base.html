@@ -38,7 +38,7 @@
     <meta name="theme-color" content="{{ site.brand_color_safe }}">
     <style>:root { --brand: {{ site.brand_color_safe }}; --brand-contrast: {{ site.brand_contrast }}; }</style>
   {% endif %}
-  <script>document.documentElement.classList.remove('no-js');document.documentElement.classList.add('js');</script>
+  <script src="{% static 'js/boot.js' %}"></script>
 
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
   {% block head %}{% endblock %}

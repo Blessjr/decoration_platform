@@ -84,22 +84,46 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
 
 - Role checks on every dashboard view; public sign-up can only create clients.
 - All state changes are POST + CSRF protected; chatbot endpoint enforces CSRF.
-- Upload validation (type, size, real-image check); chat input stripped of HTML and rendered as text.
+- Upload validation (type, size, real-image and video-signature checks). Photos are re-encoded to strip
+  EXIF/metadata and cap dimensions; avatars get random filenames, and video containers are signature-checked.
+- Chat input stripped of HTML and rendered as text.
 - Deactivated users cannot log in; admins can't edit themselves or other admins (unless superuser).
+- Strict Content-Security-Policy (`script-src 'self'`), Permissions-Policy, CORP and standalone error pages.
+  Django's own admin gets a relaxed inline-script policy; the public site has no inline scripts.
+- Staff/superuser sessions expire after `STAFF_SESSION_IDLE_SECONDS` of inactivity (default 8 h).
+- Authentication events (sign-in, sign-out, failures), booking decisions and branding changes are written to
+  the append-only `AuditLog`; entries cannot be edited in place.
+- Booking creates accept an idempotency key, so a double submit or retried POST creates one booking.
 
 ## 5. Before going live
 
 - `DEBUG=False`, a strong `SECRET_KEY`, correct `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` in `.env`.
+- Behind a proxy, set `TRUST_X_FORWARDED_PROTO=True`; set `TRUST_X_FORWARDED_FOR=True` only when the proxy
+  overwrites the header. Wildcard PaaS hosts are opt-in via `ALLOW_PAAS_WILDCARD_HOSTS=True` (prefer the exact
+  platform host variables). Trusting these headers without a proxy lets clients spoof HTTPS or their IP.
 - Use PostgreSQL and persistent media storage (S3/Cloudinary) instead of local `media/`; serve with
   gunicorn + nginx and run `python manage.py collectstatic`.
-- Configure SMTP email (`.env`) — by default notification emails are printed in the terminal.
+- Configure SMTP email (`.env`) — by default notification emails are printed in the terminal. Set
+  `EMAIL_TIMEOUT` (default 10 s) so a slow provider cannot stall a request. For deliverability, publish SPF,
+  DKIM and a DMARC record for the sending domain, send from a dedicated subdomain (e.g. `mail.example.com`),
+  and use a transactional provider with bounce/complaint handling; run a test at mail-tester.com.
+- Schedule retention jobs (cron/systemd timer): `python manage.py prune_chat`
+  (`CHAT_RETENTION_DAYS`, default 180) and `python manage.py prune_audit_log`
+  (`AUDIT_LOG_RETENTION_DAYS`, default 365). Both support `--days` and `--dry-run`.
 - Restrict `/django-admin/` and `/admin-panel/` to trusted IPs, a VPN, or SSO at the reverse
   proxy; the custom path is obscurity, not access control.
-- Large videos: prefer YouTube links; raise `MAX_VIDEO_UPLOAD_MB` only with proper server limits.
+- Decide HSTS scope: set `SECURE_HSTS_INCLUDE_SUBDOMAINS=True` and `SECURE_HSTS_PRELOAD=True`
+  only when every subdomain is HTTPS-only (this also clears deploy-check W005/W021).
+- The strict CSP is on by default. `CSP_ENABLED=False` is an emergency rollback only; if a new feature needs
+  another origin, add it explicitly to the policy in `core/middleware.py` rather than switching CSP off.
+- Large videos: prefer YouTube links; raise `MAX_VIDEO_UPLOAD_MB` only with proper server limits, and set
+  the same body-size cap in nginx (`client_max_body_size`) so oversized uploads never reach Django.
+- Uploaded media under `/media/` is publicly readable by URL. Use private object storage with signed URLs
+  if proposals/client photos must be access-controlled.
 - Payments are not included (deposit handled offline); add a mobile-money/payment provider if needed.
 
 ## 6. Tests
 
 ```bash
-python manage.py test      # 61 tests: booking flow, role isolation, branding, uploads, chatbot, admin
+python manage.py test      # 67 tests: booking flow, role isolation, security headers, audit, uploads, admin
 ```

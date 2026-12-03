@@ -13,6 +13,7 @@ from accounts.models import User
 from bookings.models import Booking, Review
 from catalog.models import PortfolioItem, Service, ServiceCategory
 from chatbot.models import FAQ
+from core.models import AuditLog
 
 MEDIA = tempfile.mkdtemp()
 
@@ -86,6 +87,56 @@ class SmokeTests(BaseCase):
                            ("admin_portal:review_list", []), ("chatbot:manage", []), ("core:notifications", []),
                            ("accounts:profile", [])]:
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
+
+
+class SecurityHeaderTests(BaseCase):
+    def test_public_pages_send_strict_csp_and_companion_headers(self):
+        response = self.client.get(reverse("core:home"))
+        csp = response.headers["Content-Security-Policy"]
+        self.assertIn("script-src 'self'", csp)
+        self.assertIn("frame-ancestors 'none'", csp)
+        self.assertIn("object-src 'none'", csp)
+        self.assertEqual(
+            response.headers["Cross-Origin-Resource-Policy"], "same-origin"
+        )
+        self.assertIn("camera=()", response.headers["Permissions-Policy"])
+
+
+@override_settings(STAFF_SESSION_IDLE_SECONDS=60)
+class StaffSessionTimeoutTests(TestCase):
+    def test_idle_staff_session_is_logged_out(self):
+        root = User.objects.create_superuser("root", "root@example.com", "pw12345!x")
+        self.client.force_login(root)
+        session = self.client.session
+        session["_staff_last_seen"] = timezone.now().timestamp() - 120
+        session.save()
+
+        response = self.client.get(reverse("admin_portal:dashboard"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response["Location"])
+
+
+class AuditSignalTests(TestCase):
+    def test_sign_in_and_failed_sign_in_are_audited(self):
+        User.objects.create_user("audited", password="pw12345!x")
+
+        self.assertTrue(self.client.login(username="audited", password="pw12345!x"))
+        self.assertTrue(
+            AuditLog.objects.filter(action="auth.login", actor__username="audited").exists()
+        )
+
+        self.client.logout()
+        self.assertFalse(self.client.login(username="audited", password="wrong"))
+        self.assertTrue(AuditLog.objects.filter(action="auth.login_failed").exists())
+
+    def test_audit_entries_cannot_be_edited(self):
+        entry = AuditLog.objects.create(action="test", summary="original")
+        entry.summary = "changed"
+        with self.assertRaises(ValueError):
+            entry.save()
+        with self.assertRaises(ValueError):
+            AuditLog.objects.filter(pk=entry.pk).update(summary="changed")
 
 
 class IsolationTests(BaseCase):

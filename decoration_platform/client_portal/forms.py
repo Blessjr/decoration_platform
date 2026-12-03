@@ -1,3 +1,5 @@
+import uuid
+
 from django import forms
 from django.conf import settings
 from django.utils import timezone
@@ -6,6 +8,14 @@ from bookings.models import Booking, Review
 
 
 class BookingForm(forms.ModelForm):
+    # Hidden, client-generated; makes retried submits idempotent.
+    idempotency_key = forms.UUIDField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound and not self.initial.get("idempotency_key"):
+            self.initial["idempotency_key"] = uuid.uuid4()
+
     class Meta:
         model = Booking
         fields = ("event_date", "event_time", "event_type", "event_location", "guest_count", "budget",

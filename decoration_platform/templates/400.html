@@ -1,0 +1,27 @@
+{% load static %}<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Bad request</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f3ee; color: #1e2a3a; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 34rem; padding: 2rem; text-align: center; }
+    .code { font-size: 4rem; font-weight: 700; color: #b5835a; line-height: 1; margin: 0; }
+    h1 { margin: .5rem 0 1rem; font-size: 1.6rem; }
+    p { color: #4b5563; line-height: 1.6; }
+    a { display: inline-block; margin-top: 1rem; padding: .7rem 1.2rem; border-radius: .5rem; background: #1e2a3a; color: #fff; text-decoration: none; }
+    a:focus-visible { outline: 3px solid #b5835a; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="code">400</p>
+    <h1>That request couldn't be processed</h1>
+    <p>The address may be malformed, or the request was blocked for security reasons. Go back and try again.</p>
+    <a href="/">Back to the homepage</a>
+  </main>
+</body>
+</html>

@@ -23,6 +23,8 @@ class Booking(models.Model):
     budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     contact_phone = models.CharField(max_length=30, blank=True)
     details = models.TextField(blank=True)
+    # Client-generated key so a double-click / retried POST creates one booking.
+    idempotency_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
 
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
     owner_response = models.TextField(blank=True)
@@ -33,6 +35,20 @@ class Booking(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(budget__isnull=True) | models.Q(budget__gte=0),
+                name="booking_budget_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quoted_price__isnull=True) | models.Q(quoted_price__gte=0),
+                name="booking_quoted_price_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(guest_count__isnull=True) | models.Q(guest_count__gt=0),
+                name="booking_guest_count_positive",
+            ),
+        ]
         indexes = [
             models.Index(fields=["status", "event_date"], name="booking_status_date_idx"),
             models.Index(fields=["client", "status"], name="booking_client_status_idx"),
@@ -69,7 +85,13 @@ class Review(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
-        constraints = [models.UniqueConstraint(fields=["service", "client"], name="one_review_per_client_service")]
+        constraints = [
+            models.UniqueConstraint(fields=["service", "client"], name="one_review_per_client_service"),
+            models.CheckConstraint(
+                condition=models.Q(rating__gte=1, rating__lte=5),
+                name="review_rating_between_1_and_5",
+            ),
+        ]
         indexes = [
             models.Index(fields=["service", "is_visible"], name="review_service_visible_idx"),
             models.Index(fields=["client", "is_visible"], name="review_client_visible_idx"),
