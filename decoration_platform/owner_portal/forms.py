@@ -1,4 +1,4 @@
-﻿"""Forms for the owner portal: services, portfolio, branding and booking replies."""
+"""Forms for the owner portal: services, portfolio, branding and booking replies."""
 
 import re
 from pathlib import Path

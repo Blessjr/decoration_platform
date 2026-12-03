@@ -1,4 +1,4 @@
-﻿# Decoration Platform
+# Decoration Platform
 
 A professional, accessible, responsive decoration website for **all types of decoration** (events, homes, offices, rentals, seasonal…) with **four separate working areas**: Client, Owner, Admin and Chatbot.
 Built with Django 5.2 (Python 3.10+). Works offline with SQLite; no paid service needed.
@@ -41,6 +41,7 @@ client_portal/   CLIENT area   → /client/
 owner_portal/    OWNER area    → /owner/
 admin_portal/    ADMIN area    → /admin-panel/
 chatbot/         CHATBOT: AI/FAQ engine, chat widget, FAQ + conversation management
+messaging/       client ↔ owner conversations (inbox, threads, unread counts)
 templates/       shared layouts (public site + dashboard shell)
 ```
 
@@ -92,11 +93,13 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
 - Use PostgreSQL and persistent media storage (S3/Cloudinary) instead of local `media/`; serve with
   gunicorn + nginx and run `python manage.py collectstatic`.
 - Configure SMTP email (`.env`) — by default notification emails are printed in the terminal.
+- Restrict `/django-admin/` and `/admin-panel/` to trusted IPs, a VPN, or SSO at the reverse
+  proxy; the custom path is obscurity, not access control.
 - Large videos: prefer YouTube links; raise `MAX_VIDEO_UPLOAD_MB` only with proper server limits.
 - Payments are not included (deposit handled offline); add a mobile-money/payment provider if needed.
 
 ## 6. Tests
 
 ```bash
-python manage.py test      # 46 tests: booking flow, role isolation, branding, uploads, chatbot, admin
+python manage.py test      # 61 tests: booking flow, role isolation, branding, uploads, chatbot, admin
 ```

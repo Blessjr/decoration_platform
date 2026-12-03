@@ -1,6 +1,8 @@
-﻿from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required
 from django.db.models import Avg, Count
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from bookings.models import Review
@@ -11,9 +13,20 @@ from .models import Notification
 
 def home(request):
     stats = Review.objects.filter(is_visible=True).aggregate(avg=Avg("rating"), n=Count("id"))
+    hero_portfolio = (
+        PortfolioItem.objects.filter(
+            is_published=True,
+            is_featured=True,
+            media_type__in=(PortfolioItem.MediaType.IMAGE, PortfolioItem.MediaType.SNAPSHOT),
+        )
+        .exclude(media_file="")
+        .order_by("-is_featured", "-created_at")
+        .first()
+    )
     return render(request, "core/home.html", {
         "services": Service.objects.filter(is_active=True).select_related("category")[:6],
         "portfolio": PortfolioItem.objects.filter(is_published=True)[:8],
+        "hero_portfolio": hero_portfolio,
         "reviews": Review.objects.filter(is_visible=True).select_related("client", "service")[:3],
         "review_stats": stats,
     })
@@ -33,6 +46,27 @@ def privacy(request):
 
 def contact(request):
     return render(request, "core/contact.html")
+
+
+def robots(request):
+    """Crawl rules for public pages; private dashboards stay out of search."""
+    sitemap_url = request.build_absolute_uri(reverse("sitemap"))
+    rules = [
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /django-admin/",
+        "Disallow: /admin-panel/",
+        "Disallow: /owner/",
+        "Disallow: /client/",
+        "Disallow: /accounts/",
+        "Disallow: /messages/",
+        "Disallow: /chatbot/",
+        "Disallow: /notifications/",
+        "",
+        f"Sitemap: {sitemap_url}",
+        "",
+    ]
+    return HttpResponse("\n".join(rules), content_type="text/plain")
 
 
 def reviews(request):

@@ -1,4 +1,4 @@
-﻿{% load static core_extras %}<!doctype html>
+{% load static core_extras %}<!doctype html>
 {% comment %}
   Public site layout (also the parent of the dashboard layouts).
 
@@ -26,10 +26,12 @@
   <meta property="og:url" content="{{ request.build_absolute_uri }}">
   {% if site.hero_image %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ site.hero_image.url }}">{% endif %}
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="{% static 'fonts/geist-400.ttf' %}" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="{% static 'fonts/geist-600.ttf' %}" as="font" type="font/ttf" crossorigin>
 
   {% if site.favicon %}<link rel="icon" href="{{ site.favicon.url }}">
   {% elif site.logo %}<link rel="icon" href="{{ site.logo.url }}">
-  {% else %}<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%BF%3C/text%3E%3C/svg%3E">{% endif %}
+  {% else %}<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='8' width='84' height='84' rx='20' fill='%231e2a3a'/%3E%3Cpath d='M50 28c10 0 18 8 18 18S60 64 50 64 32 56 32 46s8-18 18-18Zm0 8a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z' fill='%23b5835a'/%3E%3C/svg%3E">{% endif %}
   {% if site.logo %}<link rel="apple-touch-icon" href="{{ site.logo.url }}">{% endif %}
 
   {% if site.brand_color_safe %}
@@ -90,7 +92,7 @@
       </a>
 
       <button type="button" class="nav-toggle" aria-label="Menu" aria-controls="site-nav" aria-expanded="false">
-        <span class="nav-toggle__bar" aria-hidden="true"></span>
+        {% include "partials/icon.html" with icon="menu" %}
         <span class="visually-hidden">Toggle navigation</span>
       </button>
 

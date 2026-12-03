@@ -1,4 +1,4 @@
-﻿"""Owner portal views (single-business dashboard for the OWNER role)."""
+"""Owner portal views (single-business dashboard for the OWNER role)."""
 
 from __future__ import annotations
 

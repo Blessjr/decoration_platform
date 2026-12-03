@@ -1,4 +1,4 @@
-﻿"""Chatbot brain.
+"""Chatbot brain.
 
 1. If an AI key is configured (ANTHROPIC_API_KEY or OPENAI_API_KEY) the question is sent to the provider
    from the SERVER, together with the business' services, FAQs and contact info as context.

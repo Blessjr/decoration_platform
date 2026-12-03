@@ -1,4 +1,4 @@
-﻿"""python manage.py seed_demo  — fills the site with demo accounts, services, pictures, bookings and reviews.
+"""python manage.py seed_demo  — fills the site with demo accounts, services, pictures, bookings and reviews.
 
 Safe to run more than once. Use --reset to wipe demo content first.
 """

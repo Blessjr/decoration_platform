@@ -1,4 +1,4 @@
-﻿{% extends "client_portal/base.html" %}
+{% extends "client_portal/base.html" %}
 {% block page_title %}Hello, {{ user.first_name|default:user.username }}{% endblock %}
 {% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'catalog:services' %}">+ New booking</a>{% endblock %}
 {% block content %}

@@ -1,4 +1,4 @@
-﻿"""Function-calling tools for the AI assistant, with per-role permissions.
+"""Function-calling tools for the AI assistant, with per-role permissions.
 
 Safety guarantees (enforced here, not just in the prompt):
 - No invented prices/availability: tools read the real database; pricing is returned verbatim.

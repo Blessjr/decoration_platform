@@ -1,7 +1,9 @@
-﻿{% extends "base.html" %}{% load core_extras %}
+{% extends "base.html" %}{% load core_extras %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<section class="hero {% if site.hero_image %}has-img{% endif %}" {% if site.hero_image %}style="background-image:url('{{ site.hero_image.url }}')"{% endif %} aria-label="Introduction">
+<section class="hero {% if site.hero_image or hero_portfolio %}has-img{% endif %}" aria-label="Introduction"
+  {% if site.hero_image %}style="background-image:url('{{ site.hero_image.url }}')"
+  {% elif hero_portfolio %}style="background-image:url('{{ hero_portfolio.cover_url }}')"{% endif %}>
   <div class="container page-reveal">
     <p class="eyebrow">Decoration, made personal</p>
     <h1>{{ site.tagline|default:site.site_name }}</h1>

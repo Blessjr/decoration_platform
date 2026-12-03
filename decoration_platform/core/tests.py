@@ -1,4 +1,4 @@
-﻿"""Smoke tests: every page renders for the right role, and the three dashboards are isolated."""
+"""Smoke tests: every page renders for the right role, and the three dashboards are isolated."""
 from datetime import timedelta
 import io
 
@@ -47,6 +47,17 @@ class SmokeTests(BaseCase):
                            ("accounts:login", []), ("accounts:register", [])]:
             r = self.client.get(reverse(name, args=args))
             self.assertEqual(r.status_code, 200, name)
+
+    def test_home_uses_featured_portfolio_photo_when_no_hero_is_set(self):
+        featured = PortfolioItem.objects.create(
+            title="Featured", media_type=PortfolioItem.MediaType.IMAGE,
+            media_file=png_file("featured.png"), is_featured=True,
+        )
+
+        response = self.client.get(reverse("core:home"))
+
+        self.assertEqual(response.context["hero_portfolio"], featured)
+        self.assertContains(response, f"background-image:url('{featured.cover_url}')")
 
     def test_client_pages(self):
         self.login(self.client_user)

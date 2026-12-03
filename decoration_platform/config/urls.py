@@ -1,9 +1,18 @@
-﻿from django.conf import settings
+from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
+from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 
+from core.sitemaps import ServiceSitemap, StaticViewSitemap
+
+sitemaps = {
+    "static": StaticViewSitemap,
+    "services": ServiceSitemap,
+}
+
 urlpatterns = [
+    path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="sitemap"),
     path("django-admin/", admin.site.urls),          # raw Django database admin (superusers only)
     path("accounts/", include("accounts.urls")),
     path("client/", include("client_portal.urls")),   # CLIENT dashboard

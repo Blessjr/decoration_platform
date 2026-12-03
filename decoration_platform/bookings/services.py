@@ -1,4 +1,4 @@
-﻿"""Booking business rules in one place so every portal behaves the same."""
+"""Booking business rules in one place so every portal behaves the same."""
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse

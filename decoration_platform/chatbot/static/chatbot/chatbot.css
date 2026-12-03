@@ -1,4 +1,4 @@
-﻿/* Accessible, responsive chat widget */
+/* Accessible, responsive chat widget */
 #chatbot { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 1000; font-family: inherit; }
 #chatbot .cb-toggle {
   width: 58px; height: 58px; border-radius: 50%; border: 0; cursor: pointer; font-size: 26px;

@@ -1,4 +1,4 @@
-﻿from datetime import timedelta
+from datetime import timedelta
 
 from django.contrib import messages
 from django.db.models import Count, Q
