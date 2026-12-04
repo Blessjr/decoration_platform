@@ -559,3 +559,9 @@ body[data-portal="admin"] .sidebar { background: #0f172a; }
 body[data-portal="admin"] .dash-content { background: #f8fafc; }
 body[data-portal="admin"] .card, body[data-portal="admin"] .stat { border-color: #e2e8f0; }
 body[data-portal="admin"] .topbar { background: #f8fafc; border-color: #e2e8f0; }
+
+/* Timeline (Usonacht-style activity) */
+.timeline{list-style:none;padding:0;margin:0;border-left:2px solid var(--line);}
+.timeline li{position:relative;padding:.55rem 0 .55rem 1.1rem;}
+.timeline li::before{content:"";position:absolute;left:-5px;top:.95rem;width:8px;height:8px;border-radius:50%;background:var(--portal-accent,var(--brand));}
+.timeline .when{display:block;font-size:.78rem;color:var(--muted);}
