@@ -1,4 +1,5 @@
-﻿from django.contrib import messages as flash
+from django.contrib import messages as flash
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -32,14 +33,22 @@ def _owner_users():
 @message_user
 def inbox(request):
     user = request.user
-    qs = Conversation.objects.select_related("client", "booking", "booking__service").prefetch_related("messages")
+    last_message = Message.objects.filter(conversation=OuterRef("pk")).order_by(
+        "-created_at", "-id"
+    )
+    qs = Conversation.objects.select_related(
+        "client", "booking", "booking__service"
+    ).annotate(
+        unread=Count(
+            "messages",
+            filter=Q(messages__is_read=False) & ~Q(messages__sender=user),
+        ),
+        last_body=Subquery(last_message.values("body")[:1]),
+    )
     if user.effective_role == "CLIENT":
         qs = qs.filter(client=user)
     # owner/admin see all conversations
-    qs = qs.order_by("-updated_at", "-id")
-    conversations = list(qs)
-    for c in conversations:
-        c.unread = c.unread_count_for(user)
+    conversations = list(qs.order_by("-updated_at", "-id"))
     return render(request, "messaging/inbox.html", {
         "conversations": conversations, "base_template": _base_template(user), "active": "messages",
     })

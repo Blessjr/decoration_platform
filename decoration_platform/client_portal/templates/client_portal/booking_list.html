@@ -1,4 +1,4 @@
-﻿{% extends "client_portal/base.html" %}{% load core_extras %}
+{% extends "client_portal/base.html" %}{% load core_extras %}
 {% block page_title %}My bookings{% endblock %}
 {% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'catalog:services' %}">+ New booking</a>{% endblock %}
 {% block content %}
@@ -18,4 +18,4 @@
     </div>
     <div class="foot"><a class="btn btn-soft btn-sm" href="{% url 'client_portal:booking_detail' booking.pk %}">View details</a></div>
   </div>
-  {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big">📅</div>No bookings{% if status %} with this status{% endif %}.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=bookings querystring_prefix=querystring_prefix %}{% endblock %}
+  {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big">{% include "partials/icon.html" with icon="calendar" %}</div>No bookings{% if status %} with this status{% endif %}.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=bookings querystring_prefix=querystring_prefix %}{% endblock %}

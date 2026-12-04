@@ -1,4 +1,4 @@
-﻿from django.urls import path
+from django.urls import path
 
 from . import views
 
@@ -10,6 +10,7 @@ urlpatterns = [
     path("privacy/", views.privacy, name="privacy"),
     path("contact/", views.contact, name="contact"),
     path("reviews/", views.reviews, name="reviews"),
+    path("robots.txt", views.robots, name="robots"),
     path("notifications/", views.notifications, name="notifications"),
     path("notifications/clear/", views.notifications_clear, name="notifications_clear"),
 ]

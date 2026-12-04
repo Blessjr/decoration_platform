@@ -1,4 +1,4 @@
-﻿"""Chatbot brain.
+"""Chatbot brain.
 
 1. If an AI key is configured (ANTHROPIC_API_KEY or OPENAI_API_KEY) the question is sent to the provider
    from the SERVER, together with the business' services, FAQs and contact info as context.
@@ -52,6 +52,7 @@ INTENTS = [
     ("greeting", {"hello", "hi", "hey", "bonjour", "salut", "good morning", "good afternoon", "good evening"}),
     ("thanks", {"thanks", "thank you", "merci"}),
     ("booking", {"book", "booking", "reserve", "reservation", "order", "hire", "schedule"}),
+    ("services", {"services", "service", "offer", "offerings"}),
     ("price", {"price", "prices", "cost", "how much", "pricing", "quote", "rate", "rates", "tarif", "budget"}),
     ("contact", {"contact", "phone", "call", "whatsapp", "email", "address", "location", "where are you", "reach"}),
     ("gallery", {"photo", "photos", "picture", "pictures", "video", "videos", "portfolio", "gallery", "work", "examples"}),
@@ -110,7 +111,15 @@ def local_answer(question):
     if intent == "greeting":
         return {"reply": site.chatbot_welcome, "source": "intent", "links": []}
     if intent == "thanks":
-        return {"reply": "You're welcome! Let me know if there is anything else I can help with. 😊", "source": "intent", "links": []}
+        return {"reply": "You're welcome! Let me know if there is anything else I can help with.", "source": "intent", "links": []}
+    if intent == "services":
+        if services:
+            lines = [f"• {s.name}" + (f" — from {_money(s.starting_price)}\u00a0{settings.CURRENCY_CODE}" if s.starting_price is not None else "")
+                     for s in services[:8]]
+            return {"reply": "We decorate for all kinds of events. Here are the services you can book:\n" + "\n".join(lines),
+                    "source": "intent", "links": _links(("Browse services", reverse("catalog:services")))}
+        return {"reply": "We're adding our services right now — contact us and we'll tell you what's possible.",
+                "source": "intent", "links": _links(("Contact us", reverse("core:contact")))}
     if intent == "booking":
         return {"reply": ("Booking is easy:\n1. Choose a service.\n2. Create a free account (or log in).\n"
                           "3. Fill in your event date, place and details.\n4. The owner reviews your request and accepts or declines it — "
@@ -118,7 +127,7 @@ def local_answer(question):
                 "source": "intent", "links": _links(("Browse services", reverse("catalog:services")))}
     if intent == "price":
         if services:
-            lines = [f"• {s.name}" + (f" — from {_money(s.starting_price)} {settings.CURRENCY_CODE}" if s.starting_price is not None else "")
+            lines = [f"• {s.name}" + (f" — from {_money(s.starting_price)}\u00a0{settings.CURRENCY_CODE}" if s.starting_price is not None else "")
                      for s in services[:8]]
             return {"reply": "Here are our starting prices:\n" + "\n".join(lines) +
                              "\nThe final price depends on your event, so send a booking request for an exact quote.",
@@ -126,9 +135,9 @@ def local_answer(question):
         return {"reply": "Prices depend on your event. Send a booking request and the owner will quote you.", "source": "intent", "links": []}
     if intent == "contact":
         bits = [b for b in [
-            f"📞 {site.contact_phone}" if site.contact_phone else "",
+            f"Phone: {site.contact_phone}" if site.contact_phone else "",
             f"✉️ {site.contact_email}" if site.contact_email else "",
-            f"📍 {site.address}" if site.address else "",
+            f"Address: {site.address}" if site.address else "",
             f"WhatsApp: {site.whatsapp}" if site.whatsapp else ""] if b]
         txt = "You can reach us here:\n" + "\n".join(bits) if bits else "Please use the contact page to reach us."
         return {"reply": txt, "source": "intent", "links": _links(("Contact page", reverse("core:contact")))}

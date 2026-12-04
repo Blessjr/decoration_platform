@@ -32,6 +32,11 @@ class ChatbotTests(TestCase):
     def test_price_intent_lists_prices(self):
         self.assertIn("450,000", self.ask("how much do you charge?").json()["reply"])
 
+    def test_services_intent_answers_widget_chip(self):
+        data = self.ask("What services do you offer?").json()
+        self.assertEqual(data["source"], "intent")
+        self.assertIn("Wedding Hall Decoration", data["reply"])
+
     def test_fallback_and_logging(self):
         r = self.ask("blorp zxcv")
         self.assertEqual(r.json()["source"], "fallback")

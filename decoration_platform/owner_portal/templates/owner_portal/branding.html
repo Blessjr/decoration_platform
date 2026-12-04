@@ -1,4 +1,4 @@
-﻿{% extends "owner_portal/base.html" %}
+{% extends "owner_portal/base.html" %}
 
 {% comment %}
   Owner portal: website settings (branding).
@@ -56,7 +56,7 @@
         {% if site.logo %}
           <img src="{{ site.logo.url }}" alt="">
         {% else %}
-          <span class="mark" aria-hidden="true">✿</span>
+          <span class="mark" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</span>
         {% endif %}
         <span>{{ site.site_name }}</span>
       </div>

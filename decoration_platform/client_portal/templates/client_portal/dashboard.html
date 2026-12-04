@@ -1,16 +1,16 @@
-﻿{% extends "client_portal/base.html" %}
-{% block page_title %}Hello, {{ user.first_name|default:user.username }} 👋{% endblock %}
+{% extends "client_portal/base.html" %}
+{% block page_title %}Hello, {{ user.first_name|default:user.username }}{% endblock %}
 {% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'catalog:services' %}">+ New booking</a>{% endblock %}
 {% block content %}
 <div class="grid g4">
-  <div class="stat hl"><div class="ico">📅</div><div><div class="num">{{ stats.total }}</div><div class="lbl">All bookings</div></div></div>
-  <div class="stat"><div class="ico">⏳</div><div><div class="num">{{ stats.pending }}</div><div class="lbl">Awaiting reply</div></div></div>
-  <div class="stat"><div class="ico">✅</div><div><div class="num">{{ stats.accepted }}</div><div class="lbl">Accepted</div></div></div>
-  <div class="stat"><div class="ico">🎉</div><div><div class="num">{{ stats.completed }}</div><div class="lbl">Completed</div></div></div>
+  <div class="stat hl"><div class="ico">{% include "partials/icon.html" with icon="calendar" %}</div><div><div class="num">{{ stats.total }}</div><div class="lbl">All bookings</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="clock" %}</div><div><div class="num">{{ stats.pending }}</div><div class="lbl">Awaiting reply</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="check" %}</div><div><div class="num">{{ stats.accepted }}</div><div class="lbl">Accepted</div></div></div>
+  <div class="stat"><div class="ico">{% include "partials/icon.html" with icon="party" %}</div><div><div class="num">{{ stats.completed }}</div><div class="lbl">Completed</div></div></div>
 </div>
 
 {% if to_review %}
-<div class="tag-note" style="margin-top:1.25rem">🌟 Your event{{ to_review|length|pluralize }} {{ to_review|length|pluralize:"is,are" }} done — how did it go?
+<div class="tag-note" style="margin-top:1.25rem">{% include "partials/icon.html" with icon="star" %} Your event{{ to_review|length|pluralize }} {{ to_review|length|pluralize:"is,are" }} done — how did it go?
   {% for b in to_review %}<a href="{% url 'client_portal:review_create' b.service_id %}"><strong>Review “{{ b.service.name }}”</strong></a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>
 {% endif %}
 
@@ -32,7 +32,7 @@
         <div class="grow"><strong>{{ b.service.name }}</strong><span class="small muted">{{ b.reference }} · {{ b.event_date|date:"M d, Y" }}</span></div>
         {% include "partials/booking_badge.html" %}
       </a>
-    {% empty %}<div class="empty"><div class="big">🎈</div>You haven't booked anything yet.<br><a class="btn btn-brand btn-sm" style="margin-top:.7rem" href="{% url 'catalog:services' %}">Browse services</a></div>{% endfor %}
+    {% empty %}<div class="empty"><div class="big">{% include "partials/icon.html" with icon="calendar" %}</div>You haven't booked anything yet.<br><a class="btn btn-brand btn-sm" style="margin-top:.7rem" href="{% url 'catalog:services' %}">Browse services</a></div>{% endfor %}
   </div>
 </div>
 

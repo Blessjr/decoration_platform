@@ -1,12 +1,12 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Gallery{% endblock %}
 {% block content %}
 <div class="container page">
   <div class="page-title"><div class="eyebrow">Our work</div><h1>Gallery</h1><p class="muted">Finished decorations, videos and behind-the-scenes snapshots of us at work.</p></div>
   <div class="filters">
-    <a href="{% url 'catalog:gallery' %}" class="{% if not kind %}on{% endif %}">All</a>
-    {% for value, label in types %}<a href="?type={{ value }}" class="{% if kind == value %}on{% endif %}">{{ label }}</a>{% endfor %}
+    <a href="{% url 'catalog:gallery' %}" class="{% if not kind %}on{% endif %}"{% if not kind %} aria-current="true"{% endif %}>All</a>
+    {% for value, label in types %}<a href="?type={{ value }}" class="{% if kind == value %}on{% endif %}"{% if kind == value %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
   </div>
   <div class="masonry">
     {% for item in items %}{% include "partials/media_card.html" %}
-    {% empty %}<div class="empty card"><div class="big">📷</div>Nothing here yet.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=items querystring_prefix=querystring_prefix %}</div>{% endblock %}
+    {% empty %}<div class="empty card"><div class="big">{% include "partials/icon.html" with icon="camera" %}</div>Nothing here yet.</div>{% endfor %}</div>{% include "partials/pagination.html" with page_obj=items querystring_prefix=querystring_prefix %}</div>{% endblock %}

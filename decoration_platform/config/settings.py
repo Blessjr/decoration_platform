@@ -1,4 +1,4 @@
-﻿"""
+"""
 Django settings for the Decoration Platform.
 
 Development defaults work out of the box. For production, set the values in
@@ -26,10 +26,19 @@ DEBUG = os.getenv("DEBUG", "True").lower() == "true"
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "127.0.0.1,localhost,testserver")
 
 # ---- Hosting platforms (Vercel / Render / Railway / Fly / AWS) ----------
-# Behind a PaaS, trust the proxy's forwarded protocol so HTTPS redirects +
-# secure cookies work (no SSL-redirect loop). ALLOWED_HOSTS must include the
-# public domain; we auto-allow Vercel domains + the Vercel-provided host vars.
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Only trust X-Forwarded-Proto when a reverse proxy is actually in front of
+# Django. Trusting it unconditionally lets any direct client spoof HTTPS.
+TRUST_X_FORWARDED_PROTO = os.getenv("TRUST_X_FORWARDED_PROTO", "False").lower() == "true"
+if TRUST_X_FORWARDED_PROTO:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# First hop of X-Forwarded-For is only used for audit/rate-limit identity when
+# the proxy is known to overwrite (not append to) the header.
+TRUST_X_FORWARDED_FOR = os.getenv("TRUST_X_FORWARDED_FOR", "False").lower() == "true"
+
+# Wildcard PaaS host patterns are opt-in: ANY app on these shared domains can
+# otherwise make Django answer requests addressed to this deployment.
+ALLOW_PAAS_WILDCARD_HOSTS = os.getenv("ALLOW_PAAS_WILDCARD_HOSTS", "False").lower() == "true"
 
 def _add_host(host):
     host = (host or "").strip().lower()
@@ -47,10 +56,9 @@ for _h in (
     os.getenv("FLY_APP_NAME") and f'{os.getenv("FLY_APP_NAME")}.fly.dev',
 ):
     _add_host(_h)
-_add_host(".vercel.app")   # match any *.vercel.app deployment
-_add_host(".onrender.com")
-_add_host(".up.railway.app")
-_add_host(".fly.dev")
+if ALLOW_PAAS_WILDCARD_HOSTS:
+    for _h in (".vercel.app", ".onrender.com", ".up.railway.app", ".fly.dev"):
+        _add_host(_h)
 
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "")
 
@@ -65,9 +73,11 @@ for _o in (
     (f"https://{_site_domain}" if _site_domain else None),
     (f"https://{os.getenv('VERCEL_PROJECT_PRODUCTION_URL')}" if os.getenv("VERCEL_PROJECT_PRODUCTION_URL") else None),
     (f"https://{os.getenv('VERCEL_URL')}" if os.getenv("VERCEL_URL") else None),
-    "https://*.vercel.app",
 ):
     _add_origin(_o)
+
+if ALLOW_PAAS_WILDCARD_HOSTS:
+    _add_origin("https://*.vercel.app")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -76,6 +86,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.sitemaps",
     # data / shared layers
     "core",
     "accounts",
@@ -91,12 +102,15 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.StaffSessionTimeoutMiddleware",
+    "core.middleware.SecurityHeadersMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -176,6 +190,7 @@ EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))  # never hang a request on SMTP
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@decoration.local")
 
 # ---- Chatbot / AI ---------------------------------------------------------
@@ -192,6 +207,18 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = False  # JS needs to read the token for fetch() calls
+
+# ---- Session / retention policy -----------------------------------------
+# Privileged (staff/superuser) sessions expire after this much inactivity,
+# independently of SESSION_COOKIE_AGE (which stays two weeks for clients).
+STAFF_SESSION_IDLE_SECONDS = int(os.getenv("STAFF_SESSION_IDLE_SECONDS", str(8 * 3600)))
+CHAT_RETENTION_DAYS = int(os.getenv("CHAT_RETENTION_DAYS", "180"))
+AUDIT_LOG_RETENTION_DAYS = int(os.getenv("AUDIT_LOG_RETENTION_DAYS", "365"))
+
+# ---- Security headers ----------------------------------------------------
+# Set CSP_ENABLED=False only as a temporary rollback; the policy is strict
+# (no external scripts, no inline scripts) and is enforced by middleware.
+CSP_ENABLED = os.getenv("CSP_ENABLED", "True").lower() == "true"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
@@ -204,5 +231,7 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
+    # Opt-in: only enable once every subdomain is HTTPS-only and you intend to
+    # submit the domain to the HSTS preload list.
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = os.getenv("SECURE_HSTS_INCLUDE_SUBDOMAINS", "False").lower() == "true"
+    SECURE_HSTS_PRELOAD = os.getenv("SECURE_HSTS_PRELOAD", "False").lower() == "true"

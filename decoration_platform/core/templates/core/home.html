@@ -1,29 +1,45 @@
-﻿{% extends "base.html" %}{% load core_extras %}
+{% extends "base.html" %}{% load core_extras %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<section class="hero {% if site.hero_image %}has-img{% endif %}" {% if site.hero_image %}style="background-image:url('{{ site.hero_image.url }}')"{% endif %} aria-label="Introduction">
-  <div class="container">
-    <p class="eyebrow">All types of decoration</p>
-    <h1>{{ site.tagline|default:site.site_name }}</h1>
-    <p class="lead">From events to homes and rentals — explore every kind of decoration, pick a package, and send a booking request in minutes. We reply directly in your dashboard.</p>
-    <div class="row" style="margin-top:1.5rem">
-      <a class="btn btn-brand btn-lg" href="{% url 'catalog:services' %}">Explore services</a>
-      <a class="btn btn-ghost btn-lg" href="{% url 'catalog:gallery' %}">See our work</a>
+<section class="hero{% if site.hero_image %} has-img{% endif %}" aria-label="Introduction"
+  {% if site.hero_image %}style="background-image:url('{{ site.hero_image.url }}')"{% endif %}>
+  <div class="container hero-grid page-reveal">
+    <div class="hero-copy">
+      <p class="eyebrow">Decoration, made personal</p>
+      <h1>{{ site.tagline|default:site.site_name }}</h1>
+      <p class="lead">From events to homes and rentals — explore every kind of decoration, pick a package, and send a booking request in minutes. We reply directly in your dashboard.</p>
+      <div class="row">
+        <a class="btn btn-brand btn-lg" href="{% url 'catalog:services' %}">Explore services</a>
+        <a class="btn btn-ghost btn-lg" href="{% url 'catalog:gallery' %}">See our work</a>
+      </div>
+      {% if review_stats.n %}<p class="small" style="margin-top:1.25rem">{% stars review_stats.avg %} <strong>{{ review_stats.avg|floatformat:1 }}</strong> from {{ review_stats.n }} review{{ review_stats.n|pluralize }}</p>{% endif %}
     </div>
-    {% if review_stats.n %}<p class="small" style="margin-top:1.25rem">{% stars review_stats.avg %} <strong>{{ review_stats.avg|floatformat:1 }}</strong> from {{ review_stats.n }} review{{ review_stats.n|pluralize }}</p>{% endif %}
+    {% if not site.hero_image and hero_portfolio %}
+      <div class="hero-visual" aria-hidden="true">
+        <div class="hero-frame">
+          <img src="{{ hero_portfolio.cover_url }}" alt="" width="640" height="700" fetchpriority="high">
+        </div>
+        {% if review_stats.n %}
+          <div class="hero-chip">
+            <span class="stars">{% stars review_stats.avg %}</span>
+            <span><strong>{{ review_stats.avg|floatformat:1 }} / 5</strong><span>{{ review_stats.n }} client review{{ review_stats.n|pluralize }}</span></span>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
   </div>
 </section>
 
 <div class="container">
-  <section class="section" aria-labelledby="services-title">
+  <section class="section page-reveal--delay" aria-labelledby="services-title" data-reveal>
     <div class="section-head"><div><p class="eyebrow">What we do</p><h2 id="services-title">Our services</h2></div><a href="{% url 'catalog:services' %}">View all →</a></div>
     <div class="grid g3">
       {% for service in services %}{% include "catalog/_service_card.html" %}
-      {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big" aria-hidden="true">🎈</div>Services will appear here soon.</div>{% endfor %}
+      {% empty %}<div class="empty card" style="grid-column:1/-1"><div class="big" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</div>Services will appear here soon.</div>{% endfor %}
     </div>
   </section>
 
-  <section class="section" aria-labelledby="portfolio-title">
+  <section class="section page-reveal--delay" aria-labelledby="portfolio-title" data-reveal>
     <div class="section-head"><div><p class="eyebrow">Portfolio</p><h2 id="portfolio-title">Fresh from our latest events</h2></div><a href="{% url 'catalog:gallery' %}">Open gallery →</a></div>
     <div class="masonry">
       {% for item in portfolio %}{% include "partials/media_card.html" %}
@@ -31,7 +47,7 @@
     </div>
   </section>
 
-  <section class="section" aria-labelledby="testimonials-title">
+  <section class="section page-reveal--delay" aria-labelledby="testimonials-title" data-reveal>
     <div class="section-head"><div><p class="eyebrow">Testimonials</p><h2 id="testimonials-title">What our clients say</h2></div><a href="{% url 'core:reviews' %}">All reviews →</a></div>
     <div class="grid g3">
       {% for r in reviews %}{% include "core/_review_card.html" %}
@@ -39,10 +55,11 @@
     </div>
   </section>
 
-  <section class="section" aria-labelledby="cta-title">
-    <div class="card center" style="padding:clamp(1.75rem,5vw,2.75rem)">
+  <section class="section" aria-labelledby="cta-title" data-reveal>
+    <div class="cta-band">
+      <p class="eyebrow">Let's plan something beautiful</p>
       <h2 id="cta-title">Ready to decorate your next event?</h2>
-      <p class="muted">Create a free account, choose a service and send your request. You can also ask our chat assistant anything <span aria-hidden="true">💬</span></p>
+      <p>Create a free account, choose a service and send your request. You can also ask our chat assistant anything {% include "partials/icon.html" with icon="chat" %}</p>
       {% if user.is_authenticated %}<a class="btn btn-brand btn-lg" href="{% url 'catalog:services' %}">Book a service</a>
       {% else %}<a class="btn btn-brand btn-lg" href="{% url 'accounts:register' %}">Create my account</a>{% endif %}
     </div>

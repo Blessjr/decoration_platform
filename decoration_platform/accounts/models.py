@@ -1,6 +1,8 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from core.uploads import avatar_path
+
 
 class User(AbstractUser):
     class Role(models.TextChoices):
@@ -10,7 +12,7 @@ class User(AbstractUser):
 
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.CLIENT)
     phone = models.CharField(max_length=30, blank=True)
-    avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
+    avatar = models.ImageField(upload_to=avatar_path, blank=True, null=True)
 
     def save(self, *args, **kwargs):
         if self.is_superuser:

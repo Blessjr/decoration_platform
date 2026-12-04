@@ -1,4 +1,4 @@
-﻿{% extends "owner_portal/base.html" %}
+{% extends "owner_portal/base.html" %}
 {% load core_extras %}
 
 {% comment %}
@@ -31,19 +31,19 @@
 {# ── Key figures ────────────────────────────────────────────────────── #}
 <section class="grid g4" aria-label="Summary">
   <div class="stat hl">
-    <div class="ico" aria-hidden="true">⏳</div>
+    <div class="ico" aria-hidden="true">{% include "partials/icon.html" with icon="clock" %}</div>
     <div><div class="num">{{ stats.pending }}</div><div class="lbl">Need your answer</div></div>
   </div>
   <div class="stat">
-    <div class="ico" aria-hidden="true">✅</div>
+    <div class="ico" aria-hidden="true">{% include "partials/icon.html" with icon="check" %}</div>
     <div><div class="num">{{ stats.accepted }}</div><div class="lbl">Accepted</div></div>
   </div>
   <div class="stat">
-    <div class="ico" aria-hidden="true">🎉</div>
+    <div class="ico" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</div>
     <div><div class="num">{{ stats.completed }}</div><div class="lbl">Completed</div></div>
   </div>
   <div class="stat">
-    <div class="ico" aria-hidden="true">💰</div>
+    <div class="ico" aria-hidden="true">{% include "partials/icon.html" with icon="wallet" %}</div>
     <div><div class="num">{{ stats.revenue|money }}</div><div class="lbl">Quoted revenue (completed)</div></div>
   </div>
 </section>
@@ -71,7 +71,7 @@
       </a>
     {% empty %}
       <div class="empty">
-        <div class="big" aria-hidden="true">🎉</div>
+        <div class="big" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</div>
         Nothing waiting — you're all caught up.
       </div>
     {% endfor %}

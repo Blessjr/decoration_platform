@@ -1,4 +1,4 @@
-﻿"""Owner portal views (single-business dashboard for the OWNER role)."""
+"""Owner portal views (single-business dashboard for the OWNER role)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from bookings.models import Booking, Review
 from catalog.models import PortfolioItem, Service
 from core.decorators import role_required  # type: ignore[reportUnknownVariableType]
 from core.models import SiteSettings
+from core.utils import audit
 
 from .forms import (
     BrandingForm,
@@ -234,6 +235,13 @@ def booking_decide(request: HttpRequest, pk: int) -> HttpResponse:
             form.cleaned_data["message"],
             form.cleaned_data["quoted_price"],
         )
+        audit(
+            request.user,
+            "booking.accept" if action == "accept" else "booking.decline",
+            f"{booking.reference}: {action}ed booking for {booking.client.display_name}",
+            target=booking,
+            request=request,
+        )
         messages.success(
             request, "Booking accepted." if action == "accept" else "Booking declined."
         )
@@ -247,8 +255,14 @@ def booking_decide(request: HttpRequest, pk: int) -> HttpResponse:
 def booking_complete(request: HttpRequest, pk: int) -> HttpResponse:
     """Mark an accepted booking as completed (the client is invited to review)."""
     try:
-        cast(Callable[[Booking], Booking], getattr(booking_services, "complete"))(
-            get_object_or_404(Booking, pk=pk)
+        booking = get_object_or_404(Booking, pk=pk)
+        cast(Callable[[Booking], Booking], getattr(booking_services, "complete"))(booking)
+        audit(
+            request.user,
+            "booking.complete",
+            f"{booking.reference}: marked completed",
+            target=booking,
+            request=request,
         )
         messages.success(
             request, "Marked as completed. The client was invited to leave a review."
@@ -267,6 +281,14 @@ def booking_cancel(request: HttpRequest, pk: int) -> HttpResponse:
             get_object_or_404(Booking, pk=pk),
             by_owner=True,
             message=request.POST.get("message", ""),
+        )
+        audit(
+            request.user,
+            "booking.cancel",
+            f"Booking {pk} cancelled by owner",
+            target_type="Booking",
+            target_id=pk,
+            request=request,
         )
         messages.success(request, "Booking cancelled.")
     except ValidationError as e:
@@ -516,6 +538,7 @@ def branding(request: HttpRequest) -> HttpResponse:
     # "Remove logo" is a separate POST to this same URL; handle it before the form.
     if request.method == "POST" and request.POST.get("remove_logo") and site.logo:
         site.logo.delete(save=True)
+        audit(request.user, "branding.logo_removed", "Logo removed", target=site, request=request)
         messages.success(request, "Logo removed.")
         return redirect("owner_portal:branding")
 
@@ -523,6 +546,13 @@ def branding(request: HttpRequest) -> HttpResponse:
         form = BrandingForm(request.POST, request.FILES, instance=site)
         if form.is_valid():
             form.save()
+            audit(
+                request.user,
+                "branding.update",
+                "Website settings updated",
+                target=site,
+                request=request,
+            )
             messages.success(request, "Website settings saved — your changes are live.")
             return redirect("owner_portal:branding")
     else:

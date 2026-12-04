@@ -1,5 +1,7 @@
+import uuid
 from datetime import timedelta
 
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -67,6 +69,34 @@ class BookingFlowTests(TestCase):
         self.client.post(reverse("owner_portal:booking_decide", args=[b.pk]), {"action": "decline"})
         b.refresh_from_db()
         self.assertEqual(b.status, "ACCEPTED")
+
+    def test_same_idempotency_key_creates_only_one_booking(self):
+        self.client.force_login(self.client_user)
+        key = str(uuid.uuid4())
+        data = {
+            "event_date": self.future,
+            "event_location": "Yaoundé",
+            "event_type": "Wedding",
+            "idempotency_key": key,
+        }
+        self.client.post(reverse("client_portal:booking_create", args=[self.service.pk]), data)
+        retry = self.client.post(reverse("client_portal:booking_create", args=[self.service.pk]), data)
+        booking = Booking.objects.get(idempotency_key=key)
+        self.assertRedirects(
+            retry, reverse("client_portal:booking_detail", args=[booking.pk])
+        )
+        self.assertEqual(Booking.objects.filter(idempotency_key=key).count(), 1)
+
+    def test_database_rejects_negative_money_and_zero_guests(self):
+        for field, value in (("budget", -1), ("quoted_price", -1), ("guest_count", 0)):
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Booking.objects.create(
+                    client=self.client_user,
+                    service=self.service,
+                    event_date=self.future,
+                    event_location="x",
+                    **{field: value},
+                )
 
     def test_past_date_rejected(self):
         self.client.force_login(self.client_user)

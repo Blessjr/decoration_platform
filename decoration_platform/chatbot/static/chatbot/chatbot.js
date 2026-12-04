@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   "use strict";
   var root = document.getElementById("chatbot");
   if (!root) return;

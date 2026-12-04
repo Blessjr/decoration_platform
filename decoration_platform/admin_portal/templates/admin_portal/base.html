@@ -1,12 +1,12 @@
-﻿{% extends "dashboard_base.html" %}
+{% extends "dashboard_base.html" %}
 {% block role_label %}{% if user.is_superuser %}Superuser{% else %}Admin{% endif %}{% endblock %}
 {% block portal %}admin{% endblock %}
 {% block nav %}
-  <a href="{% url 'admin_portal:dashboard' %}" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">▦</span> Overview</a>
-  <a href="{% url 'admin_portal:user_list' %}" {% if active == 'users' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">👥</span> Users &amp; roles</a>
-  <a href="{% url 'admin_portal:booking_list' %}" {% if active == 'bookings' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">📅</span> All bookings</a>
-  <a href="{% url 'admin_portal:review_list' %}" {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">★</span> Review moderation</a>
-  <a href="{% url 'chatbot:manage' %}" {% if active == 'chatbot' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">💬</span> Chatbot</a>
-  <a href="{% url 'admin_portal:audit_log' %}" {% if active == 'audit' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">🛡</span> Audit log</a>
-  {% if user.is_superuser %}<a href="{% url 'admin:index' %}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">🛠</span> Database admin<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+  <a href="{% url 'admin_portal:dashboard' %}" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}>{% include "partials/icon.html" with icon="grid" %} Overview</a>
+  <a href="{% url 'admin_portal:user_list' %}" {% if active == 'users' %}class="active" aria-current="page"{% endif %}>{% include "partials/icon.html" with icon="users" %} Users &amp; roles</a>
+  <a href="{% url 'admin_portal:booking_list' %}" {% if active == 'bookings' %}class="active" aria-current="page"{% endif %}>{% include "partials/icon.html" with icon="calendar" %} All bookings</a>
+  <a href="{% url 'admin_portal:review_list' %}" {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}>{% include "partials/icon.html" with icon="star" %} Review moderation</a>
+  <a href="{% url 'chatbot:manage' %}" {% if active == 'chatbot' %}class="active" aria-current="page"{% endif %}>{% include "partials/icon.html" with icon="chat" %} Chatbot</a>
+  <a href="{% url 'admin_portal:audit_log' %}" {% if active == 'audit' %}class="active" aria-current="page"{% endif %}>{% include "partials/icon.html" with icon="shield" %} Audit log</a>
+  {% if user.is_superuser %}<a href="{% url 'admin:index' %}" target="_blank" rel="noopener noreferrer">{% include "partials/icon.html" with icon="tool" %} Database admin<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
 {% endblock %}

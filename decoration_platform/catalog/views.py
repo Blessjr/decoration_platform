@@ -1,4 +1,4 @@
-﻿from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404, render
 
 from .models import PortfolioItem, Service, ServiceCategory

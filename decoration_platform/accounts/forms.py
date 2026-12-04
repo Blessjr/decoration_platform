@@ -1,6 +1,8 @@
-﻿from django import forms
+from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.utils.safestring import mark_safe
+
+from core.images import optimize_image
 
 from .models import User
 
@@ -60,4 +62,4 @@ class ProfileForm(forms.ModelForm):
         f = self.cleaned_data.get("avatar")
         if f and hasattr(f, "size") and f.size > 3 * 1024 * 1024:
             raise forms.ValidationError("Profile picture must be under 3 MB.")
-        return f
+        return optimize_image(f, max_dimension=800)

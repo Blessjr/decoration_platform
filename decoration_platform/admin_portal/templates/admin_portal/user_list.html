@@ -1,4 +1,4 @@
-﻿{% extends "admin_portal/base.html" %}
+{% extends "admin_portal/base.html" %}
 {% block page_title %}Users &amp; roles{% endblock %}
 {% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'admin_portal:user_create' %}"><span aria-hidden="true">+</span> Create account</a>{% endblock %}
 {% block content %}
@@ -12,7 +12,7 @@
   <a href="{% url 'admin_portal:user_list' %}" class="{% if not role %}on{% endif %}"{% if not role %} aria-current="true"{% endif %}>All</a>
   {% for value, label in roles %}<a href="?role={{ value }}" class="{% if role == value %}on{% endif %}"{% if role == value %} aria-current="true"{% endif %}>{{ label }}s</a>{% endfor %}
 </div>
-<div class="card"><div class="table-wrap"><table class="table">
+<div class="card"><div class="table-wrap" tabindex="0" role="region" aria-label="Registered users, scroll horizontally"><table class="table">
   <caption class="visually-hidden">Registered users</caption>
   <thead><tr><th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Bookings</th><th scope="col">Joined</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>

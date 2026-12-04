@@ -1,4 +1,4 @@
-﻿"""Forms for the owner portal: services, portfolio, branding and booking replies."""
+"""Forms for the owner portal: services, portfolio, branding and booking replies."""
 
 import re
 from pathlib import Path
@@ -9,6 +9,7 @@ from PIL import Image
 
 from bookings.models import Review
 from catalog.models import PortfolioItem, Service, ServiceCategory
+from core.images import optimize_image
 from core.models import SiteSettings
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
@@ -38,6 +39,21 @@ def _is_valid_image(uploaded_file) -> bool: # type: ignore
     except Exception:  # noqa: BLE001 - Pillow raises many different exception types
         return False
     return True
+
+
+def _looks_like_video(uploaded_file) -> bool: # type: ignore
+    """Check the container signature, not just the extension."""
+    try:
+        uploaded_file.seek(0) # type: ignore
+        head = uploaded_file.read(16) # type: ignore
+        uploaded_file.seek(0) # type: ignore
+    except Exception:  # noqa: BLE001
+        return False
+    if len(head) < 12:
+        return False
+    if head[4:8] == b"ftyp":  # MP4 / MOV / M4V
+        return True
+    return head.startswith(b"\x1a\x45\xdf\xa3")  # WebM / Matroska
 
 
 def check_image_size(uploaded_file): # type: ignore
@@ -78,7 +94,8 @@ class ServiceForm(forms.ModelForm): # type: ignore
         widgets = {"description": forms.Textarea(attrs={"rows": 5})}
 
     def clean_cover_image(self):
-        return check_image_size(self.cleaned_data.get("cover_image"))
+        cover = check_image_size(self.cleaned_data.get("cover_image"))
+        return optimize_image(cover, max_dimension=2400)
 
 
 class CategoryForm(forms.ModelForm): # type: ignore
@@ -126,8 +143,16 @@ class PortfolioForm(forms.ModelForm): # type: ignore
         if media_type == PortfolioItem.MediaType.VIDEO:
             self._validate_video(upload, video_url, has_existing_file) # type: ignore
         else:
-            self._validate_photo(upload, has_existing_file) # type: ignore
+            cleaned_data["media_file"] = self._validate_photo(upload, has_existing_file) # type: ignore
         return cleaned_data
+
+    def clean_thumbnail(self):
+        thumbnail = self.cleaned_data.get("thumbnail")
+        if thumbnail and _exceeds_mb(thumbnail, settings.MAX_IMAGE_UPLOAD_MB): # type: ignore
+            raise forms.ValidationError(
+                f"Thumbnail must be under {settings.MAX_IMAGE_UPLOAD_MB} MB."
+            )
+        return optimize_image(thumbnail, max_dimension=1200) if thumbnail else thumbnail
 
     def _validate_video(self, upload, video_url, has_existing_file) -> None: # type: ignore
         if not upload and not video_url and not has_existing_file:
@@ -147,24 +172,32 @@ class PortfolioForm(forms.ModelForm): # type: ignore
                 f"Video must be under {settings.MAX_VIDEO_UPLOAD_MB} MB. "
                 "For longer videos paste a YouTube link instead.",
             )
+        elif not _looks_like_video(upload): # type: ignore
+            self.add_error(
+                "media_file", "That file is not a valid MP4, WebM or MOV video."
+            )
 
-    def _validate_photo(self, upload: object | None, has_existing_file: bool) -> None:
+    def _validate_photo(self, upload: object | None, has_existing_file: bool):
         if not upload and not has_existing_file:
             raise forms.ValidationError("Please upload a photo.")
         if not (upload and hasattr(upload, "name") and hasattr(upload, "size")):
-            return
+            return upload
 
         if _file_extension(upload) not in IMAGE_EXTS: # type: ignore
             self.add_error(
                 "media_file", "Unsupported image type. Use JPG, PNG, WebP or GIF."
             )
-        elif _exceeds_mb(upload, settings.MAX_IMAGE_UPLOAD_MB): # type: ignore
+            return upload
+        if _exceeds_mb(upload, settings.MAX_IMAGE_UPLOAD_MB): # type: ignore
             self.add_error(
                 "media_file",
                 f"Photo must be under {settings.MAX_IMAGE_UPLOAD_MB} MB.",
             )
-        elif not _is_valid_image(upload): # type: ignore
+            return upload
+        if not _is_valid_image(upload): # type: ignore
             self.add_error("media_file", "That file is not a valid image.")
+            return upload
+        return optimize_image(upload, max_dimension=2400)
 
 
 # --------------------------------------------------------------------------- #
@@ -213,13 +246,16 @@ class BrandingForm(forms.ModelForm): # type: ignore
         return name
 
     def clean_logo(self):
-        return check_image_size(self.cleaned_data.get("logo"))
+        logo = check_image_size(self.cleaned_data.get("logo"))
+        return optimize_image(logo, max_dimension=1200)
 
     def clean_favicon(self):
-        return check_image_size(self.cleaned_data.get("favicon"))
+        favicon = check_image_size(self.cleaned_data.get("favicon"))
+        return optimize_image(favicon, max_dimension=256)
 
     def clean_hero_image(self):
-        return check_image_size(self.cleaned_data.get("hero_image"))
+        hero = check_image_size(self.cleaned_data.get("hero_image"))
+        return optimize_image(hero, max_dimension=2400)
 
 
 # --------------------------------------------------------------------------- #

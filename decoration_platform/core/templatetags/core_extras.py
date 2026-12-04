@@ -15,11 +15,16 @@ def stars(rating):
         r = max(0, min(5, int(round(float(rating)))))
     except (TypeError, ValueError):
         r = 0
-    # Visible stars are decorative; the numeric value is announced to screen readers.
+    icon = '<svg class="icon icon--star" aria-hidden="true" focusable="false"><use href="#icon-star"></use></svg>'
+    visible = ''.join(
+        icon if index < r else f'<span class="off">{icon}</span>'
+        for index in range(5)
+    )
     return format_html(
-        '<span class="stars" aria-hidden="true">{on}<span class="off">{off}</span></span>'
+        '<span class="stars" aria-hidden="true">{visible}</span>'
         '<span class="visually-hidden">{r} out of 5 stars</span>',
-        r=r, on="★" * r, off="★" * (5 - r),
+        visible=mark_safe(visible),
+        r=r,
     )
 
 

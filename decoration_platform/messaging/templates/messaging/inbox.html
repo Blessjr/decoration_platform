@@ -1,4 +1,4 @@
-﻿{% extends base_template %}
+{% extends base_template %}
 {% block page_title %}Messages{% endblock %}
 {% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'messaging:start' %}"><span aria-hidden="true">+</span> New message</a>{% endblock %}
 {% block content %}
@@ -13,7 +13,7 @@
           <span class="small muted" style="display:block">
             {% if c.booking %}{{ c.booking.service.name }} · {{ c.booking.reference }} · {% endif %}{{ c.updated_at|timesince }} ago
           </span>
-          {% if c.last_message %}<span class="small" style="display:block;margin-top:.2rem">{{ c.last_message.body|truncatechars:90 }}</span>{% endif %}
+          {% if c.last_body %}<span class="small" style="display:block;margin-top:.2rem">{{ c.last_body|truncatechars:90 }}</span>{% endif %}
         </span>
         {% if c.unread %}<span class="badge info">{{ c.unread }} new<span class="visually-hidden"> unread</span></span>{% endif %}
         <a class="btn btn-soft btn-sm" href="{% url 'messaging:thread' c.pk %}">Open<span class="visually-hidden"> conversation</span></a>
@@ -21,7 +21,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <div class="empty"><div class="big" aria-hidden="true">💬</div>No messages yet.<br><a class="btn btn-brand btn-sm mt-md" href="{% url 'messaging:start' %}">Start a conversation</a></div>
+  <div class="empty"><div class="big" aria-hidden="true">{% include "partials/icon.html" with icon="chat" %}</div>No messages yet.<br><a class="btn btn-brand btn-sm mt-md" href="{% url 'messaging:start' %}">Start a conversation</a></div>
   {% endif %}
 </div>
 {% endblock %}

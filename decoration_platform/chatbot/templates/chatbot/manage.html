@@ -3,7 +3,7 @@
 {% block topbar_actions %}<a class="btn btn-soft btn-sm" href="{% url 'chatbot:conversations' %}">View conversations ({{ chat_count }})</a>{% endblock %}
 {% block content %}
 <div class="tag-note" style="margin-bottom:1rem">
-  {% if ai_enabled %}🤖 <strong>AI mode is ON.</strong> The assistant uses your services + the FAQs below as its knowledge and falls back to built-in answers if the AI is unreachable.
+  {% if ai_enabled %}{% include "partials/icon.html" with icon="chat" %} <strong>AI mode is ON.</strong> The assistant uses your services + the FAQs below as its knowledge and falls back to built-in answers if the AI is unreachable.
   {% else %}ℹ️ <strong>Built-in mode.</strong> The assistant answers from your services and the FAQs below. To switch on AI answers, add an API key to the server's <code>.env</code> file (see README).{% endif %}
   {% if not site.chatbot_enabled %}<br>⚠️ The chat bubble is currently turned off in Website settings.{% endif %}
 </div>
@@ -21,7 +21,7 @@
       <div class="list-row">
         <div class="grow"><strong>{{ f.question }}</strong><span class="small muted">{{ f.answer|truncatechars:110 }}</span>{% if not f.is_active %}<span class="badge muted">Off</span>{% endif %}</div>
         <a class="btn btn-soft btn-sm" href="{% url 'chatbot:faq_edit' f.pk %}">Edit</a>
-        <form method="post" action="{% url 'chatbot:faq_delete' f.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" data-confirm="Delete this FAQ?">🗑</button></form>
+        <form method="post" action="{% url 'chatbot:faq_delete' f.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" aria-label="Delete FAQ" data-confirm="Delete this FAQ?">{% include "partials/icon.html" with icon="trash" %}</button></form>
       </div>
     {% empty %}<div class="empty">No FAQs yet. Add common questions such as payment terms, setup time or travel fees.</div>{% endfor %}
   </div>

@@ -24,7 +24,7 @@
 
 {# ── Services table ─────────────────────────────────────────────────── #}
 <div class="card">
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Your services, scroll horizontally">
     <table class="table">
       <caption class="visually-hidden">Your services</caption>
       <thead>
@@ -45,7 +45,7 @@
               {% if s.cover_image %}
                 <img class="thumb" src="{{ s.cover_image.url }}" alt="" width="54" height="54" loading="lazy">
               {% else %}
-                <div class="avatar thumb" aria-hidden="true">🎀</div>
+                <div class="avatar thumb" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</div>
               {% endif %}
             </td>
             <td>
