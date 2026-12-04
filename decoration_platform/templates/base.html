@@ -84,9 +84,9 @@
     <div class="container">
       <a class="brand" href="{% url 'core:home' %}">
         {% if site.logo %}
-          <img src="{{ site.logo.url }}" alt="" width="42" height="42">
+          <img src="{{ site.logo.url }}" alt="" width="40" height="40">
         {% else %}
-          <span class="mark" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</span>
+          <span class="mark" aria-hidden="true">{{ site.site_name|slice:":1"|upper }}</span>
         {% endif %}
         <span class="brand-name">{{ site.site_name }}</span>
       </a>

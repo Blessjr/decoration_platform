@@ -1,9 +1,24 @@
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect, render
 
+from core.models import SiteSettings
+
 from .forms import ProfileForm, RegisterForm
+
+
+class BrandedLoginView(LoginView):
+    """LoginView replaces `site` with django.contrib.sites' shim; keep our branding."""
+
+    template_name = "accounts/login.html"
+    redirect_authenticated_user = True
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["site"] = SiteSettings.load()
+        return context
 
 
 def register_view(request):

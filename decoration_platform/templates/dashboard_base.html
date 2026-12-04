@@ -24,7 +24,7 @@
       {% if site.logo %}
         <img src="{{ site.logo.url }}" alt="" width="40" height="40">
         {% else %}
-        <span class="mark" aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</span>
+        <span class="mark" aria-hidden="true">{{ site.site_name|slice:":1"|upper }}</span>
       {% endif %}
       <span>{{ site.site_name }}</span>
     </a>
@@ -61,14 +61,14 @@
   {# ── Main column ─────────────────────────────────────────────────── #}
   <div class="dash-main">
     <header class="topbar">
-      <div class="row">
+      <div class="topbar-id">
         <button type="button" class="menu-btn" aria-label="Open menu"
                 aria-controls="sidebar" aria-expanded="false">
           {% include "partials/icon.html" with icon="menu" %}
         </button>
         <h1>{% block page_title %}Dashboard{% endblock page_title %}</h1>
       </div>
-      <div class="right">
+      <div class="topbar-tools">
         {% block topbar_actions %}{% endblock topbar_actions %}
         <a class="icon-btn" href="{% url 'core:notifications' %}"
            aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">

@@ -13,15 +13,15 @@ from .models import Notification
 
 def home(request):
     stats = Review.objects.filter(is_visible=True).aggregate(avg=Avg("rating"), n=Count("id"))
+    hero_images = PortfolioItem.objects.filter(
+        is_published=True,
+        media_type__in=(PortfolioItem.MediaType.IMAGE, PortfolioItem.MediaType.SNAPSHOT),
+    ).exclude(media_file="")
+    # Featured work leads the hero; fall back to the newest image so a new
+    # site never shows an empty hero panel.
     hero_portfolio = (
-        PortfolioItem.objects.filter(
-            is_published=True,
-            is_featured=True,
-            media_type__in=(PortfolioItem.MediaType.IMAGE, PortfolioItem.MediaType.SNAPSHOT),
-        )
-        .exclude(media_file="")
-        .order_by("-is_featured", "-created_at")
-        .first()
+        hero_images.filter(is_featured=True).order_by("-created_at").first()
+        or hero_images.order_by("-created_at").first()
     )
     return render(request, "core/home.html", {
         "services": Service.objects.filter(is_active=True).select_related("category")[:6],

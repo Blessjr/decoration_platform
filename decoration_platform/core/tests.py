@@ -58,7 +58,8 @@ class SmokeTests(BaseCase):
         response = self.client.get(reverse("core:home"))
 
         self.assertEqual(response.context["hero_portfolio"], featured)
-        self.assertContains(response, f"background-image:url('{featured.cover_url}')")
+        self.assertContains(response, 'class="hero-visual"')
+        self.assertContains(response, f'src="{featured.cover_url}"')
 
     def test_client_pages(self):
         self.login(self.client_user)

@@ -66,7 +66,7 @@
 
           <strong>{{ item.title }}</strong>
           <div class="row small meta">
-            <span class="badge info">{{ item.get_media_type_display|truncatechars:16 }}</span>
+            <span class="badge info">{% if item.media_type == "IMAGE" %}Photo{% elif item.media_type == "VIDEO" %}Video{% else %}Behind the scenes{% endif %}</span>
             {% if item.is_published %}
               <span class="badge ok">Public</span>
             {% else %}

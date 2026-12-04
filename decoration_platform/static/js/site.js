@@ -1,8 +1,9 @@
-/* Site JS: accessible mobile nav + dashboard sidebar toggles, destructive-action confirm.
+/* Site JS: accessible mobile nav + dashboard sidebar toggles, destructive-action confirm,
+   sticky-chrome state and reduced-motion-safe scroll reveals.
    - aria-expanded kept in sync
    - Escape closes open menus and returns focus
    - clicking outside closes
-   - reduced-motion friendly (no JS animation)
+   - no animation runs when the user prefers reduced motion
 */
 (function () {
   "use strict";
@@ -15,6 +16,8 @@
   }
 
   ready(function () {
+    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
     /* ---- Public site mobile navigation ---- */
     var navBtn = document.querySelector(".nav-toggle");
     var nav = document.getElementById("site-nav");
@@ -80,6 +83,32 @@
           if (window.matchMedia("(max-width: 900px)").matches) closeSidebar();
         });
       });
+    }
+
+    /* ---- Sticky chrome: elevate header once the page scrolls ---- */
+    var header = document.querySelector(".site-header");
+    if (header) {
+      var syncHeader = function () {
+        header.classList.toggle("is-stuck", window.scrollY > 8);
+      };
+      syncHeader();
+      window.addEventListener("scroll", syncHeader, { passive: true });
+    }
+
+    /* ---- Scroll reveals ----
+       `.reveal-ready` is added here (not in markup), so content stays visible if
+       this script fails. Sections already in view are revealed immediately. */
+    var revealables = document.querySelectorAll("[data-reveal]");
+    if (revealables.length && "IntersectionObserver" in window && !reduceMotion.matches) {
+      document.documentElement.classList.add("reveal-ready");
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        });
+      }, { rootMargin: "0px 0px -6% 0px", threshold: 0.06 });
+      revealables.forEach(function (el) { observer.observe(el); });
     }
 
     /* ---- Destructive-action confirmation ---- */

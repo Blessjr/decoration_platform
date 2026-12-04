@@ -15,6 +15,8 @@ class BookingForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if not self.is_bound and not self.initial.get("idempotency_key"):
             self.initial["idempotency_key"] = uuid.uuid4()
+        # The widget placeholder already lists the examples; don't print them twice.
+        self.fields["event_type"].help_text = ""
 
     class Meta:
         model = Booking

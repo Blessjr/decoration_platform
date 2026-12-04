@@ -4,8 +4,8 @@
 <div class="container page">
   <div class="page-title"><div class="eyebrow">Our work</div><h1>Gallery</h1><p class="muted">Finished decorations, videos and behind-the-scenes snapshots of us at work.</p></div>
   <div class="filters">
-    <a href="{% url 'catalog:gallery' %}" class="{% if not kind %}on{% endif %}">All</a>
-    {% for value, label in types %}<a href="?type={{ value }}" class="{% if kind == value %}on{% endif %}">{{ label }}</a>{% endfor %}
+    <a href="{% url 'catalog:gallery' %}" class="{% if not kind %}on{% endif %}"{% if not kind %} aria-current="true"{% endif %}>All</a>
+    {% for value, label in types %}<a href="?type={{ value }}" class="{% if kind == value %}on{% endif %}"{% if kind == value %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
   </div>
   <div class="masonry">
     {% for item in items %}{% include "partials/media_card.html" %}

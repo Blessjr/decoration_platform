@@ -1,7 +1,7 @@
 {% extends "admin_portal/base.html" %}{% load core_extras %}
 {% block page_title %}Review moderation{% endblock %}
 {% block content %}
-<div class="card"><div class="table-wrap"><table class="table">
+<div class="card"><div class="table-wrap" tabindex="0" role="region" aria-label="Reviews, scroll horizontally"><table class="table">
   <thead><tr><th>Rating</th><th>Review</th><th>Client</th><th>Service</th><th>Visible</th><th></th></tr></thead>
   <tbody>
   {% for r in reviews %}

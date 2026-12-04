@@ -22,7 +22,7 @@
   </div>
   <div class="card">
     <div class="card-head"><h3>Latest bookings</h3><a class="small" href="{% url 'admin_portal:booking_list' %}">View all</a></div>
-    {% for b in recent_bookings %}<div class="list-row"><div class="grow"><strong>{{ b.service.name }}</strong><span class="small muted">{{ b.client.display_name }} · {{ b.event_date|date:"M d, Y" }}</span></div>{% include "partials/booking_badge.html" %}</div>
+    {% for b in recent_bookings %}<div class="list-row"><div class="grow"><strong>{{ b.service.name }}</strong><span class="small muted">{{ b.client.display_name }} · {{ b.event_date|date:"M d, Y" }}</span></div>{% include "partials/booking_badge.html" with booking=b %}</div>
     {% empty %}<div class="empty">No bookings yet.</div>{% endfor %}
   </div>
   <div class="card">
