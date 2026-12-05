@@ -1,6 +1,7 @@
 import time
 
 import pyotp
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.core import mail
@@ -268,3 +269,71 @@ class PasswordPolicyTests(TestCase):
         self.assertRedirects(response, reverse("accounts:password_change_done"))
         user.refresh_from_db()
         self.assertTrue(user.check_password(new_password))
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class EmailFlowEndToEndTests(TestCase):
+    """Walk the flows the way a user does: submit form -> read email -> follow its link."""
+
+    REGISTER = {
+        "username": "newbie", "first_name": "New", "last_name": "Client",
+        "email": "newbie@example.com", "phone": "+1 555 0100",
+        "password1": "Epic!Passw0rd2026", "password2": "Epic!Passw0rd2026",
+        "agree_terms": "on",
+    }
+
+    def _link_from(self, message):
+        self.assertIn("http://testserver", message.body)
+        return message.body.split("http://testserver", 1)[1].split()[0]
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
+    def test_registration_email_link_verifies_the_account(self):
+        response = self.client.post(reverse("accounts:register"), self.REGISTER)
+        self.assertRedirects(response, reverse("accounts:dashboard"), fetch_redirect_response=False)
+
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ["newbie@example.com"])
+        self.assertIn("Verify your email", message.subject)
+
+        user = User.objects.get(username="newbie")
+        self.assertFalse(user.email_verified)
+        # Unverified accounts are held at the notice page while enforcement is on.
+        self.assertRedirects(
+            self.client.get(reverse("client_portal:dashboard")),
+            reverse("accounts:email_verification_notice"),
+        )
+
+        response = self.client.get(self._link_from(message), follow=True)
+        self.assertEqual(response.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.email_verified)
+        self.assertEqual(self.client.get(reverse("client_portal:dashboard")).status_code, 200)
+
+    @override_settings(EMAIL_VERIFICATION_MAX_AGE=-1)
+    def test_expired_verification_link_is_rejected(self):
+        user = User.objects.create_user("late", password=PASSWORD, email="late@example.com", email_verified=False)
+        token = emails.make_token(user)
+        response = self.client.get(reverse("accounts:verify_email", args=[token]))
+        self.assertEqual(response.status_code, 400)
+        user.refresh_from_db()
+        self.assertFalse(user.email_verified)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="127.0.0.1", EMAIL_PORT=1, EMAIL_USE_TLS=False, EMAIL_TIMEOUT=2,
+    )
+    def test_resend_reports_smtp_failure_instead_of_claiming_success(self):
+        user = User.objects.create_user("broken", password=PASSWORD, email="broken@example.com", email_verified=False)
+        self.client.force_login(user)
+        response = self.client.post(
+            reverse("accounts:resend_verification"), {"next": reverse("accounts:profile")}, follow=True
+        )
+        self.assertContains(response, "could not send the verification email")
+
+    def test_reset_email_carries_the_configured_sender(self):
+        user = User.objects.create_user("send", password=PASSWORD, email="send@example.com", email_verified=True)
+        self.client.post(reverse("accounts:password_reset"), {"email": user.email})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].from_email, settings.DEFAULT_FROM_EMAIL)
+        self.assertIn("/accounts/password-reset/", mail.outbox[0].body)

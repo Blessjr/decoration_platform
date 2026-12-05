@@ -116,10 +116,17 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
   platform host variables). Trusting these headers without a proxy lets clients spoof HTTPS or their IP.
 - Set `DATABASE_URL` to PostgreSQL (see *Database* below) and move media to persistent storage
   (S3/Cloudinary) instead of local `media/`; serve with gunicorn + nginx and run `python manage.py collectstatic`.
-- Configure SMTP email (`.env`) — by default notification emails are printed in the terminal. Set
-  `EMAIL_TIMEOUT` (default 10 s) so a slow provider cannot stall a request. For deliverability, publish SPF,
-  DKIM and a DMARC record for the sending domain, send from a dedicated subdomain (e.g. `mail.example.com`),
-  and use a transactional provider with bounce/complaint handling; run a test at mail-tester.com.
+- Configure a real email relay (`.env`) — by default messages are only printed in the terminal, which the
+  app warns about while `DEBUG=False`. Resend is a good default (free tier, SMTP on 587):
+  create an API key at resend.com/api-keys, verify your sending domain (SPF + DKIM) at
+  resend.com/domains, then set `EMAIL_HOST=smtp.resend.com`, `EMAIL_PORT=587`, `EMAIL_HOST_USER=resend`,
+  `EMAIL_HOST_PASSWORD=<api key>`, `EMAIL_USE_TLS=True`, `EMAIL_USE_SSL=False` and a `DEFAULT_FROM_EMAIL`
+  on that verified domain. Postmark, Mailgun, SendGrid, Brevo and SES use the same settings with their own
+  host/credentials; `.env.example` lists the hosts. Use `EMAIL_USE_SSL=True` with `EMAIL_USE_TLS=False`
+  for implicit TLS on port 465. Keep `EMAIL_TIMEOUT` (default 10 s) so a slow relay cannot stall a request.
+  Confirm the whole path with `python manage.py send_test_email --to you@yourdomain.com`, then run one
+  password reset and one verification from a real account; for deliverability publish SPF, DKIM and a
+  DMARC record and send from a dedicated subdomain (e.g. `mail.example.com`).
 - Run `python manage.py seed_demo` **never** in production: it creates a superuser with known
   usernames and refuses to run with `DEBUG=False` unless `--force` is passed.
 - Schedule retention jobs (cron/systemd timer): `python manage.py prune_chat`
@@ -166,7 +173,8 @@ then allows it with the trade-off acknowledged in `.env.example`.
 ## 6. Tests
 
 ```bash
-python manage.py test      # 104 tests: booking flow, role isolation, security headers, audit, uploads, admin,
+python manage.py test      # 114 tests: booking flow, role isolation, security headers, audit, uploads, admin,
                            # sign-in lockout, password reset, email verification, TOTP 2FA,
-                           # production settings guard and demo-seed credential rules
+                           # production settings guard, demo-seed credential rules, and the
+                           # registration -> email -> verify and reset -> email -> new password flows
 ```

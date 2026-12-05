@@ -42,7 +42,27 @@ _EMAIL_HINT = (
 )
 
 
-def production_errors(*, secret_key, allowed_hosts, database_engine, allow_sqlite):
+
+
+def email_errors(*, email_backend, email_host, email_use_tls, email_use_ssl):
+    """Return configuration errors that would make real email sending fail."""
+    errors = []
+    if email_use_tls and email_use_ssl:
+        errors.append(
+            "EMAIL_USE_TLS and EMAIL_USE_SSL are both on. Use STARTTLS (587) with "
+            "EMAIL_USE_TLS=True, EMAIL_USE_SSL=False, or implicit TLS (465) with the reverse. "
+            "Django refuses to start with both, since the connection cannot do both."
+        )
+    if email_backend.endswith("smtp.EmailBackend") and not (email_host or "").strip():
+        errors.append(
+            "EMAIL_BACKEND is SMTP but EMAIL_HOST is empty, so no message can be sent. "
+            "Set EMAIL_HOST, EMAIL_PORT, EMAIL_HOST_USER and EMAIL_HOST_PASSWORD."
+        )
+    return errors
+
+
+def production_errors(*, secret_key, allowed_hosts, database_engine, allow_sqlite,
+                      email_backend=None, email_host="", email_use_tls=False, email_use_ssl=False):
     """Return human-readable problems that block a production start."""
     errors = []
 
@@ -70,13 +90,30 @@ def production_errors(*, secret_key, allowed_hosts, database_engine, allow_sqlit
     if database_engine.endswith("sqlite3") and not allow_sqlite:
         errors.append(_SQLITE_HINT)
 
+    if email_backend is not None:
+        errors.extend(
+            email_errors(
+                email_backend=email_backend,
+                email_host=email_host,
+                email_use_tls=email_use_tls,
+                email_use_ssl=email_use_ssl,
+            )
+        )
+
     return errors
 
 
-def email_warning(email_backend):
-    """Return a warning when production would silently swallow emails, else None."""
+def email_warning(email_backend, default_from_email=""):
+    """Return a warning when production would swallow or reject emails, else None."""
     if email_backend.endswith(("console.EmailBackend", "locmem.EmailBackend", "dummy.EmailBackend")):
         return _EMAIL_HINT
+    domain = (default_from_email or "").strip().rsplit("@", 1)[-1].lower()
+    if domain.endswith(".local") or domain in {"localhost", "example.com"}:
+        return (
+            f"DEFAULT_FROM_EMAIL is still the placeholder {default_from_email!r}. Providers reject "
+            "senders on a domain you have not verified, so set it to an address on your verified "
+            "sending domain (e.g. no-reply@yourdomain.com)."
+        )
     return None
 
 

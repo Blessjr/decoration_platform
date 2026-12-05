@@ -227,15 +227,24 @@ MAX_VIDEO_UPLOAD_MB = int(os.getenv("MAX_VIDEO_UPLOAD_MB", "100"))
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # larger files stream to disk
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # non-file form data only
 
-# ---- Email (console by default so notifications are visible in the terminal)
+# ---- Email ---------------------------------------------------------------
+# Console by default so development notifications appear in the terminal.
+# Production uses an SMTP relay (Resend, Postmark, Mailgun, SES, Brevo, your
+# host's mail server); see .env.example for a copy-paste Resend block.
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+# STARTTLS on 587 is the default and works with every provider below; for
+# implicit TLS on 465 set EMAIL_USE_TLS=False and EMAIL_USE_SSL=True. Django
+# rejects a connection with both enabled, so the guard checks for that too.
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() == "true"
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))  # never hang a request on SMTP
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@decoration.local")
+# Used for messages addressed to administrators (error reports, contact form).
+SERVER_EMAIL = os.getenv("SERVER_EMAIL", DEFAULT_FROM_EMAIL)
 
 # ---- Chatbot / AI ---------------------------------------------------------
 # Leave keys empty to use the built-in FAQ/service answering engine.
@@ -290,7 +299,11 @@ if not DEBUG:
         allowed_hosts=ALLOWED_HOSTS,
         database_engine=DATABASES["default"]["ENGINE"],
         allow_sqlite=ALLOW_SQLITE,
+        email_backend=EMAIL_BACKEND,
+        email_host=EMAIL_HOST,
+        email_use_tls=EMAIL_USE_TLS,
+        email_use_ssl=EMAIL_USE_SSL,
     )
-    _email_warning = email_warning(EMAIL_BACKEND)
+    _email_warning = email_warning(EMAIL_BACKEND, DEFAULT_FROM_EMAIL)
     if _email_warning:
         sys.stderr.write(f"Django settings warning: {_email_warning}\n")

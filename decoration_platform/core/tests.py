@@ -333,3 +333,62 @@ class SeedDemoCredentialTests(TestCase):
         self.assertTrue(admin.is_superuser)
         # demo.test cannot receive mail, so these accounts are pre-verified.
         self.assertTrue(admin.email_verified)
+
+
+class SendTestEmailCommandTests(TestCase):
+    """`manage.py send_test_email` must report the backend's real answer."""
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_sends_one_message(self):
+        from io import StringIO
+
+        from django.core import mail
+
+        out = StringIO()
+        call_command("send_test_email", "--to", "ops@example.com", stdout=out)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["ops@example.com"])
+        self.assertIn("Accepted for delivery", out.getvalue())
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="127.0.0.1", EMAIL_PORT=1, EMAIL_USE_TLS=False, EMAIL_TIMEOUT=2,
+    )
+    def test_reports_smtp_failure_with_the_underlying_error(self):
+        with self.assertRaises(CommandError) as ctx:
+            call_command("send_test_email", "--to", "ops@example.com")
+        self.assertIn("Email was not accepted", str(ctx.exception))
+
+
+class EmailConfigurationGuardTests(SimpleTestCase):
+    def test_smtp_backend_needs_a_host(self):
+        errors = production_errors(
+            secret_key="s" * 64, allowed_hosts=["example.com"],
+            database_engine="django.db.backends.postgresql", allow_sqlite=False,
+            email_backend="django.core.mail.backends.smtp.EmailBackend",
+            email_host="", email_use_tls=True, email_use_ssl=False,
+        )
+        self.assertTrue(any("EMAIL_HOST" in e for e in errors))
+
+    def test_tls_and_ssl_together_are_rejected(self):
+        errors = production_errors(
+            secret_key="s" * 64, allowed_hosts=["example.com"],
+            database_engine="django.db.backends.postgresql", allow_sqlite=False,
+            email_backend="django.core.mail.backends.smtp.EmailBackend",
+            email_host="smtp.example.com", email_use_tls=True, email_use_ssl=True,
+        )
+        self.assertTrue(any("EMAIL_USE_TLS" in e for e in errors))
+
+    def test_configured_smtp_passes(self):
+        errors = production_errors(
+            secret_key="s" * 64, allowed_hosts=["example.com"],
+            database_engine="django.db.backends.postgresql", allow_sqlite=False,
+            email_backend="django.core.mail.backends.smtp.EmailBackend",
+            email_host="smtp.example.com", email_use_tls=True, email_use_ssl=False,
+        )
+        self.assertEqual(errors, [])
+
+    def test_placeholder_sender_domain_warns(self):
+        self.assertIn("DEFAULT_FROM_EMAIL", email_warning("django.core.mail.backends.smtp.EmailBackend",
+                                                         "no-reply@decoration.local"))
+        self.assertIsNone(email_warning("django.core.mail.backends.smtp.EmailBackend", "no-reply@elegance-decor.com"))

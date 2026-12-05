@@ -48,14 +48,17 @@ def send_verification_email(request, user) -> bool:
         "If you did not create this account, you can ignore this message.\n"
     )
     try:
-        send_mail(
+        # fail_silently=False so a rejected message is reported to the caller
+        # ("resend" shows an error) instead of pretending it was sent; the
+        # exception is still contained here so signup can never fail on SMTP.
+        sent = send_mail(
             subject=f"Verify your email for {site_name}",
             message=body,
             from_email=None,
             recipient_list=[user.email],
-            fail_silently=True,
+            fail_silently=False,
         )
-    except Exception:  # never break signup because mail is misconfigured
-        logger.exception("Could not send verification email")
+    except Exception:
+        logger.exception("Could not send verification email to user %s", user.pk)
         return False
-    return True
+    return sent == 1
