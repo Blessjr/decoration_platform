@@ -1,6 +1,7 @@
 """Smoke tests: every page renders for the right role, and the three dashboards are isolated."""
 from datetime import timedelta
 import io
+from io import StringIO
 
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -12,7 +13,7 @@ from django.utils import timezone
 from PIL import Image
 import tempfile
 
-from accounts.models import User
+from accounts.models import ThrottleCounter, User
 from bookings.models import Booking, Review
 from catalog.models import PortfolioItem, Service, ServiceCategory
 from chatbot.models import FAQ
@@ -392,3 +393,34 @@ class EmailConfigurationGuardTests(SimpleTestCase):
         self.assertIn("DEFAULT_FROM_EMAIL", email_warning("django.core.mail.backends.smtp.EmailBackend",
                                                          "no-reply@decoration.local"))
         self.assertIsNone(email_warning("django.core.mail.backends.smtp.EmailBackend", "no-reply@elegance-decor.com"))
+
+
+class PruneThrottleCommandTests(TestCase):
+    """Stale counters are removed; active or recent ones are kept."""
+
+    def make_counter(self, key, age_days):
+        row = ThrottleCounter.objects.create(key=key, count=1)
+        old = timezone.now() - timedelta(days=age_days)
+        ThrottleCounter.objects.filter(pk=row.pk).update(window_started=old, updated_at=old)
+        return row
+
+    def test_deletes_only_counters_past_the_window(self):
+        old = self.make_counter("login-user:" + "a" * 64, 40)
+        recent = self.make_counter("login-user:" + "b" * 64, 2)
+
+        call_command("prune_throttle", stdout=StringIO())
+
+        self.assertFalse(ThrottleCounter.objects.filter(pk=old.pk).exists())
+        self.assertTrue(ThrottleCounter.objects.filter(pk=recent.pk).exists())
+
+    def test_dry_run_keeps_everything(self):
+        row = self.make_counter("otp-user:" + "c" * 64, 400)
+        out = StringIO()
+        call_command("prune_throttle", "--dry-run", stdout=out)
+        self.assertTrue(ThrottleCounter.objects.filter(pk=row.pk).exists())
+        self.assertIn("1 throttle counters", out.getvalue())
+
+    def test_days_argument_overrides_the_default(self):
+        row = self.make_counter("login-ip:" + "d" * 64, 5)
+        call_command("prune_throttle", "--days", "1", stdout=StringIO())
+        self.assertFalse(ThrottleCounter.objects.filter(pk=row.pk).exists())

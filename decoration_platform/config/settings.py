@@ -267,6 +267,8 @@ CSRF_COOKIE_HTTPONLY = False  # JS needs to read the token for fetch() calls
 STAFF_SESSION_IDLE_SECONDS = int(os.getenv("STAFF_SESSION_IDLE_SECONDS", str(8 * 3600)))
 CHAT_RETENTION_DAYS = int(os.getenv("CHAT_RETENTION_DAYS", "180"))
 AUDIT_LOG_RETENTION_DAYS = int(os.getenv("AUDIT_LOG_RETENTION_DAYS", "365"))
+# Failed sign-ins/2FA/reset attempts each leave one throttle row; prune the rest.
+THROTTLE_RETENTION_DAYS = int(os.getenv("THROTTLE_RETENTION_DAYS", "30"))
 
 # ---- Security headers ----------------------------------------------------
 # Set CSP_ENABLED=False only as a temporary rollback; the policy is strict

@@ -1,0 +1,44 @@
+{% extends base_template %}
+{% block page_title %}Recovery codes{% endblock %}
+{% block content %}
+<div class="card card--medium">
+  <h2>Recovery codes</h2>
+
+  {% if codes %}
+    <p class="muted">
+      Save these codes somewhere safe. Each one signs you in <strong>once</strong> if you lose
+      your authenticator app. They are shown only now and cannot be recovered later.
+    </p>
+    <ul class="recovery-codes" role="list">
+      {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
+    </ul>
+    <p class="muted">
+      Keep them offline — a password manager entry or a printout — not in the same place as your
+      password. Using one marks it used; generate a fresh set when you are running low.
+    </p>
+  {% else %}
+    <p class="muted">
+      You have <strong>{{ remaining }}</strong> unused recovery code{{ remaining|pluralize }}.
+    </p>
+    {% if not remaining %}
+      <p><strong>You have no recovery codes left.</strong> Without one, losing your authenticator
+      app means a staff member must reset two-factor authentication for you.</p>
+    {% endif %}
+  {% endif %}
+
+  <details {% if not remaining and not codes %}open{% endif %}>
+    <summary>Generate a new set of codes</summary>
+    <p class="muted">This invalidates every existing code. Confirm your password to continue.</p>
+    <form method="post" action="{% url 'accounts:recovery_regenerate' %}">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" with form=form %}
+      <button class="btn btn-brand">Generate new codes</button>
+    </form>
+  </details>
+
+  <p>
+    <a class="btn btn-soft" href="{% url 'accounts:totp_setup' %}">Back to two-factor settings</a>
+    <a class="btn btn-soft" href="{% url 'accounts:profile' %}">Back to profile</a>
+  </p>
+</div>
+{% endblock %}

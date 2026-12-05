@@ -16,6 +16,20 @@
         {% include "partials/form_fields.html" with form=form %}
         <button class="btn btn-brand btn-block signup-submit">Verify and sign in</button>
       </form>
+
+      {% if recovery_available %}
+      <details class="muted">
+        <summary>Lost your authenticator app? Use a recovery code</summary>
+        <p>Each recovery code signs you in once and then stops working.</p>
+        <form method="post" class="signup-form">
+          {% csrf_token %}
+          <input type="hidden" name="mode" value="recovery">
+          {% include "partials/form_fields.html" with form=recovery_form %}
+          <button class="btn btn-soft btn-block">Sign in with a recovery code</button>
+        </form>
+      </details>
+      {% endif %}
+
       <p class="signup-footer">
         <a href="{% url 'accounts:login' %}">Back to sign in</a>
       </p>

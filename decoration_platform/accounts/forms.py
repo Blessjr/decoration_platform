@@ -5,6 +5,7 @@ from django.utils.safestring import mark_safe
 from core.images import optimize_image
 
 from .models import User
+from .recovery import normalize
 
 
 class RegisterForm(UserCreationForm):
@@ -103,6 +104,39 @@ class TwoFactorDisableForm(forms.Form):
         if not code.isdigit() or len(code) != 6:
             raise forms.ValidationError("Enter the 6-digit code from your authenticator app.")
         return code
+
+
+class RecoveryCodeForm(forms.Form):
+    """Second-factor fallback: one of the single-use codes issued at enrolment."""
+
+    recovery_code = forms.CharField(
+        max_length=20,
+        label="Recovery code",
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "off",
+                "autocapitalize": "characters",
+                "spellcheck": "false",
+                "placeholder": "ABCDE-23456",
+            }
+        ),
+    )
+
+    def clean_recovery_code(self):
+        code = normalize(self.cleaned_data["recovery_code"])
+        if len(code) != 10:
+            raise forms.ValidationError("Recovery codes are 10 letters and digits, like ABCDE-23456.")
+        return code
+
+
+class RecoveryRegenerateForm(forms.Form):
+    """Replacing the code set needs the current password, not a 2FA code, so a
+    user who lost their device can still recover while signed in."""
+
+    password = forms.CharField(
+        label="Current password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
 
 
 class ProfileForm(forms.ModelForm):

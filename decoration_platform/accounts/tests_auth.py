@@ -8,7 +8,8 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from . import emails
+from . import emails, recovery
+from .models import RecoveryCode
 
 User = get_user_model()
 PASSWORD = "Str0ng!pass99"
@@ -163,7 +164,10 @@ class TwoFactorTests(TestCase):
         self.client.get(self.setup_url)
         secret = self.client.session["_totp_pending_secret"]
         response = self.client.post(self.setup_url, {"code": pyotp.TOTP(secret).now()})
-        self.assertRedirects(response, reverse("accounts:profile"))
+        # Enrolment lands on the recovery codes so they cannot be skipped by accident.
+        self.assertRedirects(
+            response, reverse("accounts:recovery_codes"), fetch_redirect_response=False
+        )
         self.client.logout()
         self.user.refresh_from_db()
         return secret
@@ -337,3 +341,106 @@ class EmailFlowEndToEndTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].from_email, settings.DEFAULT_FROM_EMAIL)
         self.assertIn("/accounts/password-reset/", mail.outbox[0].body)
+
+
+class RecoveryCodeTests(TestCase):
+    """Recovery codes must be issued on enrolment and work exactly once."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            "rec", password=PASSWORD, role="CLIENT", email="rec@example.com", email_verified=True
+        )
+
+    def enable_2fa(self):
+        self.client.force_login(self.user)
+        self.client.get(reverse("accounts:totp_setup"))
+        secret = self.client.session["_totp_pending_secret"]
+        response = self.client.post(reverse("accounts:totp_setup"), {"code": pyotp.TOTP(secret).now()})
+        self.user.refresh_from_db()
+        return response
+
+    def start_sign_in(self):
+        self.client.logout()
+        return self.client.post(reverse("accounts:login"), {"username": "rec", "password": PASSWORD})
+
+    def test_enrolment_issues_eight_distinct_codes_shown_once(self):
+        response = self.enable_2fa()
+        self.assertRedirects(response, reverse("accounts:recovery_codes"), fetch_redirect_response=False)
+        self.assertTrue(self.user.totp_enabled)
+        self.assertEqual(RecoveryCode.objects.filter(user=self.user).count(), 8)
+
+        codes = self.client.session["_totp_new_codes"]
+        self.assertEqual(len(set(codes)), 8)
+
+        page = self.client.get(reverse("accounts:recovery_codes")).content.decode()
+        for code in codes:
+            self.assertIn(code, page)
+        # Displayed once: a reload shows the remaining count, not the codes again.
+        again = self.client.get(reverse("accounts:recovery_codes")).content.decode()
+        self.assertNotIn(codes[0], again)
+        self.assertIn("<strong>8</strong> unused recovery code", again)
+
+    def test_recovery_code_signs_in_once_and_is_then_dead(self):
+        self.enable_2fa()
+        code = self.client.session["_totp_new_codes"][0]
+
+        response = self.start_sign_in()
+        self.assertRedirects(response, reverse("accounts:two_factor"), fetch_redirect_response=False)
+
+        response = self.client.post(
+            reverse("accounts:two_factor"), {"mode": "recovery", "recovery_code": code}
+        )
+        self.assertRedirects(response, reverse("accounts:dashboard"), fetch_redirect_response=False)
+        self.assertIn("_auth_user_id", self.client.session)
+        self.assertEqual(recovery.remaining(self.user), 7)
+
+        response = self.start_sign_in()
+        self.assertRedirects(response, reverse("accounts:two_factor"), fetch_redirect_response=False)
+        response = self.client.post(
+            reverse("accounts:two_factor"), {"mode": "recovery", "recovery_code": code}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "already been used")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_malformed_code_is_rejected(self):
+        self.enable_2fa()
+        self.start_sign_in()
+        response = self.client.post(
+            reverse("accounts:two_factor"), {"mode": "recovery", "recovery_code": "nope"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "10 letters and digits")
+        self.assertEqual(recovery.remaining(self.user), 8)
+
+    def test_regenerate_needs_the_password_and_invalidates_old_codes(self):
+        self.enable_2fa()
+        old_code = self.client.session["_totp_new_codes"][0]
+
+        response = self.client.post(reverse("accounts:recovery_regenerate"), {"password": "wrong"})
+        self.assertRedirects(response, reverse("accounts:recovery_codes"), fetch_redirect_response=False)
+        self.assertTrue(recovery.consume(self.user, old_code))
+
+        response = self.client.post(reverse("accounts:recovery_regenerate"), {"password": PASSWORD})
+        # Do not fetch the redirect: that page pops the one-time codes from the session.
+        self.assertRedirects(response, reverse("accounts:recovery_codes"), fetch_redirect_response=False)
+        new_codes = self.client.session["_totp_new_codes"]
+        self.assertNotIn(old_code, new_codes)
+        self.assertEqual(recovery.remaining(self.user), 8)
+        self.assertTrue(recovery.consume(self.user, new_codes[0]))
+
+    def test_disabling_two_factor_deletes_the_codes(self):
+        self.enable_2fa()
+        self.client.post(
+            reverse("accounts:totp_disable"),
+            {"password": PASSWORD, "code": pyotp.TOTP(self.user.totp_secret).now()},
+        )
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.totp_enabled)
+        self.assertFalse(RecoveryCode.objects.filter(user=self.user).exists())
+
+    def test_codes_page_requires_enrolment(self):
+        self.client.force_login(self.user)
+        self.assertRedirects(
+            self.client.get(reverse("accounts:recovery_codes")), reverse("accounts:totp_setup")
+        )

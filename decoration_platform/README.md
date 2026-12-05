@@ -130,9 +130,16 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
 - Run `python manage.py seed_demo` **never** in production: it creates a superuser with known
   usernames and refuses to run with `DEBUG=False` unless `--force` is passed.
 - Schedule retention jobs (cron/systemd timer): `python manage.py prune_chat`
-  (`CHAT_RETENTION_DAYS`, default 180) and `python manage.py prune_audit_log`
-  (`AUDIT_LOG_RETENTION_DAYS`, default 365). Both support `--days` and `--dry-run`.
+  (`CHAT_RETENTION_DAYS`, default 180), `python manage.py prune_audit_log`
+  (`AUDIT_LOG_RETENTION_DAYS`, default 365) and `python manage.py prune_throttle`
+  (`THROTTLE_RETENTION_DAYS`, default 30) for the rate-limit table, which gains a row on every
+  failed sign-in/2FA/reset attempt. All three support `--days` and `--dry-run`.
 - Enable `REQUIRE_STAFF_2FA=True` and have every owner/admin enrol an authenticator before launch.
+  Enrolling issues eight single-use recovery codes (`accounts/recovery.py`), shown once and stored
+  only as SHA-256 digests; a code signs in once at the 2FA prompt and is then dead. Staff can print
+  them or keep them in a password manager. Regenerating a set needs the current password and
+  invalidates the old set; turning 2FA off deletes the codes. Recovery-code sign-ins are audited
+  as `auth.2fa_recovery_used` so a support conversation can be tied to a log entry.
 - After existing users have confirmed their addresses, set `REQUIRE_EMAIL_VERIFICATION=True`.
 - Restrict `/django-admin/` and `/admin-panel/` to trusted IPs, a VPN, or SSO at the reverse
   proxy; the custom path is obscurity, not access control.

@@ -68,3 +68,27 @@ class ThrottleCounter(models.Model):
 
     def __str__(self):
         return self.key
+
+
+class RecoveryCode(models.Model):
+    """One-time TOTP recovery code, stored as a SHA-256 digest.
+
+    Codes are random 10-character secrets (~50 bits), so a fast digest is enough:
+    unlike a password there is nothing to guess from a dictionary, and skipping
+    the slow Argon2 hasher keeps checking the whole set cheap. Each code can be
+    used once; ``used_at`` records when.
+    """
+
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="recovery_codes")
+    code_hash = models.CharField(max_length=64)
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "recovery code"
+        verbose_name_plural = "recovery codes"
+        indexes = [models.Index(fields=["user", "used_at"])]
+
+    def __str__(self):
+        state = "used" if self.used_at else "unused"
+        return f"recovery code for user {self.user_id} ({state})"

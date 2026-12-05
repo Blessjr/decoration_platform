@@ -10,6 +10,14 @@
       {% if user.totp_confirmed_at %}Enabled {{ user.totp_confirmed_at|date:"N j, Y" }}.{% endif %}
       You will be asked for a code each time you sign in.
     </p>
+    <p class="muted">
+      Recovery codes left: <strong>{{ remaining_codes }}</strong>
+      {% if not remaining_codes %}<br><strong>You have none left.</strong> Generate a new set so you
+      are not locked out if you lose your authenticator app.{% endif %}
+    </p>
+    <p>
+      <a class="btn btn-soft" href="{% url 'accounts:recovery_codes' %}">Manage recovery codes</a>
+    </p>
     <details>
       <summary>Turn off two-factor authentication</summary>
       <form method="post" action="{% url 'accounts:totp_disable' %}">

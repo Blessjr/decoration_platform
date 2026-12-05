@@ -18,9 +18,11 @@ from django.views.decorators.http import require_POST
 from core.models import SiteSettings
 from core.utils import audit, client_ip
 
-from . import emails, throttle, totp
+from . import emails, recovery, throttle, totp
 from .forms import (
     ProfileForm,
+    RecoveryCodeForm,
+    RecoveryRegenerateForm,
     RegisterForm,
     StyledPasswordResetForm,
     TwoFactorDisableForm,
@@ -104,7 +106,12 @@ class BrandedLoginView(LoginView):
 
 
 def two_factor(request):
-    """Second step of sign-in: verify the authenticator code before logging in."""
+    """Second step of sign-in: verify the authenticator code before logging in.
+
+    A single-use recovery code is accepted in place of the app code (see the
+    ``mode=recovery`` form on the page). Both paths share the same throttle, so
+    guessing either kind of secret is rate-limited.
+    """
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
     user, next_url = _pending_otp_user(request)
@@ -112,25 +119,52 @@ def two_factor(request):
         messages.error(request, "Your sign-in session expired. Please log in again.")
         return redirect("accounts:login")
 
-    form = TwoFactorForm(request.POST or None)
-    if request.method == "POST":
+    is_post = request.method == "POST"
+    use_recovery = is_post and request.POST.get("mode") == "recovery"
+    form = TwoFactorForm(request.POST if is_post and not use_recovery else None)
+    recovery_form = RecoveryCodeForm(request.POST if use_recovery else None)
+    active = recovery_form if use_recovery else form
+
+    if is_post:
         wait = throttle.blocked_seconds("otp-user", user.pk)
         if wait:
-            form.add_error(None, _lockout_message(wait))
-        elif form.is_valid():
-            if totp.verify(user.totp_secret, form.cleaned_data["code"]):
+            active.add_error(None, _lockout_message(wait))
+        elif active.is_valid():
+            if use_recovery:
+                accepted = recovery.consume(user, active.cleaned_data["recovery_code"])
+                failure = "That recovery code is not valid or has already been used."
+            else:
+                accepted = totp.verify(user.totp_secret, active.cleaned_data["code"])
+                failure = "That code is not valid. Check your authenticator app."
+            if accepted:
                 throttle.reset("otp-user", user.pk)
                 _clear_pending_otp(request)
                 auth_login(request, user)
-                messages.success(request, "Signed in.")
+                if use_recovery:
+                    audit(user, "auth.2fa_recovery_used", "Signed in with a recovery code",
+                          target=user, request=request)
+                    left = recovery.remaining(user)
+                    messages.success(
+                        request,
+                        f"Signed in with a recovery code. {left} unused "
+                        f"code{'s' if left != 1 else ''} left — generate a new set soon.",
+                    )
+                else:
+                    messages.success(request, "Signed in.")
                 return redirect(next_url)
             throttle.record("otp-user", user.pk, limit=5, window_seconds=600, block_seconds=600)
-            form.add_error(None, "That code is not valid. Check your authenticator app.")
+            active.add_error(None, failure)
+
     return render(
         request,
         "accounts/two_factor.html",
-        {"form": form, "username": user.username},
-        status=429 if form.non_field_errors() and throttle.blocked_seconds("otp-user", user.pk) else 200,
+        {
+            "form": form,
+            "recovery_form": recovery_form,
+            "recovery_available": recovery.remaining(user) > 0,
+            "username": user.username,
+        },
+        status=429 if active.non_field_errors() and throttle.blocked_seconds("otp-user", user.pk) else 200,
     )
 
 
@@ -152,9 +186,16 @@ def totp_setup(request):
             user.totp_confirmed_at = timezone.now()
             user.save(update_fields=["totp_secret", "totp_enabled", "totp_confirmed_at"])
             request.session.pop("_totp_pending_secret", None)
+            # Issue recovery codes at the same moment 2FA goes on, so the user is
+            # never left without a way back in if the device is lost.
+            request.session["_totp_new_codes"] = recovery.regenerate(user)
             audit(user, "auth.2fa_enabled", "Enabled two-factor authentication", target=user, request=request)
-            messages.success(request, "Two-factor authentication is now enabled.")
-            return redirect("accounts:profile")
+            messages.success(
+                request,
+                "Two-factor authentication is now enabled. Save your recovery codes — "
+                "they are shown only once.",
+            )
+            return redirect("accounts:recovery_codes")
         error = "That code did not match. Check your authenticator app and try again."
     else:
         form = TwoFactorForm()
@@ -177,6 +218,7 @@ def totp_setup(request):
             "uri": uri,
             "error": error,
             "enabled": user.totp_enabled,
+            "remaining_codes": recovery.remaining(user) if user.totp_enabled else 0,
         },
     )
 
@@ -207,9 +249,51 @@ def totp_disable(request):
     user.totp_secret = ""
     user.totp_confirmed_at = None
     user.save(update_fields=["totp_enabled", "totp_secret", "totp_confirmed_at"])
+    recovery.clear(user)  # codes only make sense while 2FA is on
     audit(user, "auth.2fa_disabled", "Disabled two-factor authentication", target=user, request=request)
     messages.success(request, "Two-factor authentication has been disabled.")
     return redirect("accounts:profile")
+
+
+@login_required
+def recovery_codes(request):
+    """Show the codes issued a moment ago, or the number still unused."""
+    user = request.user
+    if not user.totp_enabled:
+        messages.info(request, "Turn on two-factor authentication first.")
+        return redirect("accounts:totp_setup")
+    # pop: the plaintext set is displayed once and never stored server-side.
+    fresh = request.session.pop("_totp_new_codes", None)
+    return render(
+        request,
+        "accounts/recovery_codes.html",
+        {
+            "base_template": _base_template(user),
+            "active": "",
+            "codes": fresh,
+            "remaining": recovery.remaining(user),
+            "form": RecoveryRegenerateForm(),
+        },
+    )
+
+
+@login_required
+@require_POST
+def recovery_regenerate(request):
+    """Replace every code after confirming the password."""
+    user = request.user
+    if not user.totp_enabled:
+        messages.info(request, "Turn on two-factor authentication first.")
+        return redirect("accounts:totp_setup")
+    form = RecoveryRegenerateForm(request.POST)
+    if not form.is_valid() or not user.check_password(form.cleaned_data["password"]):
+        messages.error(request, "That password is not correct, so your existing codes are unchanged.")
+        return redirect("accounts:recovery_codes")
+    request.session["_totp_new_codes"] = recovery.regenerate(user)
+    audit(user, "auth.recovery_codes_regenerated", "Generated a new set of recovery codes",
+          target=user, request=request)
+    messages.success(request, "New recovery codes generated. All previous codes no longer work.")
+    return redirect("accounts:recovery_codes")
 
 
 def _base_template(user) -> str:

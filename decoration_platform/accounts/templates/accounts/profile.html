@@ -36,6 +36,9 @@
       {% if user.totp_enabled %}Manage two-factor authentication{% else %}Set up two-factor authentication{% endif %}
     </a>
     <a class="btn btn-soft" href="{% url 'accounts:password_change' %}">Change password</a>
+    {% if user.totp_enabled %}
+      <a class="btn btn-soft" href="{% url 'accounts:recovery_codes' %}">Recovery codes</a>
+    {% endif %}
   </p>
   <p><a href="{% url 'accounts:password_reset' %}">Send a password reset link by email</a></p>
 </div>
