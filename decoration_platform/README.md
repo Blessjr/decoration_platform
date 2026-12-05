@@ -17,7 +17,8 @@ python manage.py runserver
 
 Open <http://127.0.0.1:8000/>
 
-Demo logins (after `seed_demo`, password for all: `Demo12345!`):
+Demo logins (after `seed_demo`; one random password is generated and printed in the terminal when
+the command runs, and is shared by all five accounts):
 
 | Role   | Username                | Lands on        |
 |--------|-------------------------|-----------------|
@@ -106,15 +107,21 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
 ## 5. Before going live
 
 - `DEBUG=False`, a strong `SECRET_KEY`, correct `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` in `.env`.
+  With `DEBUG=False` the app now **refuses to start** if `SECRET_KEY` is still the development
+  default (or shorter than 50 characters), `ALLOWED_HOSTS` contains no real hostname or `*`, or the
+  database is SQLite without `ALLOW_SQLITE=True`. The error lists every problem at once, so a
+  misconfigured deploy fails at boot instead of serving traffic.
 - Behind a proxy, set `TRUST_X_FORWARDED_PROTO=True`; set `TRUST_X_FORWARDED_FOR=True` only when the proxy
   overwrites the header. Wildcard PaaS hosts are opt-in via `ALLOW_PAAS_WILDCARD_HOSTS=True` (prefer the exact
   platform host variables). Trusting these headers without a proxy lets clients spoof HTTPS or their IP.
-- Use PostgreSQL and persistent media storage (S3/Cloudinary) instead of local `media/`; serve with
-  gunicorn + nginx and run `python manage.py collectstatic`.
+- Set `DATABASE_URL` to PostgreSQL (see *Database* below) and move media to persistent storage
+  (S3/Cloudinary) instead of local `media/`; serve with gunicorn + nginx and run `python manage.py collectstatic`.
 - Configure SMTP email (`.env`) — by default notification emails are printed in the terminal. Set
   `EMAIL_TIMEOUT` (default 10 s) so a slow provider cannot stall a request. For deliverability, publish SPF,
   DKIM and a DMARC record for the sending domain, send from a dedicated subdomain (e.g. `mail.example.com`),
   and use a transactional provider with bounce/complaint handling; run a test at mail-tester.com.
+- Run `python manage.py seed_demo` **never** in production: it creates a superuser with known
+  usernames and refuses to run with `DEBUG=False` unless `--force` is passed.
 - Schedule retention jobs (cron/systemd timer): `python manage.py prune_chat`
   (`CHAT_RETENTION_DAYS`, default 180) and `python manage.py prune_audit_log`
   (`AUDIT_LOG_RETENTION_DAYS`, default 365). Both support `--days` and `--dry-run`.
@@ -132,9 +139,34 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
   if proposals/client photos must be access-controlled.
 - Payments are not included (deposit handled offline); add a mobile-money/payment provider if needed.
 
+### Database (PostgreSQL)
+
+SQLite is fine for local development, but it serialises writes and cannot back concurrent gunicorn
+workers, so a production start expects PostgreSQL:
+
+```bash
+# .env
+DATABASE_URL=postgres://user:password@host:5432/dbname?sslmode=require
+DB_CONN_MAX_AGE=600
+```
+
+`DATABASE_URL` is parsed with `dj-database-url`, so the `postgres://` URLs from Render, Railway, Fly,
+Heroku, Neon, Supabase (and others) work unchanged; keep `?sslmode=require` or your provider's
+equivalent. Connections are persistent (`DB_CONN_MAX_AGE`, default 600 s) and health-checked, and are
+closed at request end when `CONN_MAX_AGE=0`.
+
+```bash
+python manage.py migrate
+python manage.py collectstatic --noinput
+```
+
+To keep SQLite deliberately (single process, low traffic), set `ALLOW_SQLITE=True`; the start-up guard
+then allows it with the trade-off acknowledged in `.env.example`.
+
 ## 6. Tests
 
 ```bash
-python manage.py test      # 90 tests: booking flow, role isolation, security headers, audit, uploads, admin,
-                           # sign-in lockout, password reset, email verification and TOTP 2FA
+python manage.py test      # 104 tests: booking flow, role isolation, security headers, audit, uploads, admin,
+                           # sign-in lockout, password reset, email verification, TOTP 2FA,
+                           # production settings guard and demo-seed credential rules
 ```

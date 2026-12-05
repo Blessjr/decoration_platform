@@ -2,8 +2,11 @@
 from datetime import timedelta
 import io
 
+from django.core.exceptions import ImproperlyConfigured
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -13,6 +16,7 @@ from accounts.models import User
 from bookings.models import Booking, Review
 from catalog.models import PortfolioItem, Service, ServiceCategory
 from chatbot.models import FAQ
+from config.production import email_warning, enforce_production_settings, production_errors
 from core.models import AuditLog
 
 MEDIA = tempfile.mkdtemp()
@@ -231,3 +235,101 @@ class PortfolioTests(BaseCase):
     def test_hidden_item_not_public(self):
         PortfolioItem.objects.create(title="Secret", media_type="IMAGE", is_published=False)
         self.assertNotIn("Secret", self.client.get(reverse("catalog:gallery")).content.decode())
+
+
+class ProductionSettingsGuardTests(SimpleTestCase):
+    """The guard must block every development default and accept a real config."""
+
+    def settings_kwargs(self, **overrides):
+        values = {
+            "secret_key": "s" * 64,
+            "allowed_hosts": ["example.com", "www.example.com"],
+            "database_engine": "django.db.backends.postgresql",
+            "allow_sqlite": False,
+        }
+        values.update(overrides)
+        return values
+
+    def test_configured_production_passes(self):
+        self.assertEqual(production_errors(**self.settings_kwargs()), [])
+        enforce_production_settings(**self.settings_kwargs())  # must not raise
+
+    def test_dev_secret_key_rejected(self):
+        errors = production_errors(**self.settings_kwargs(secret_key="dev-only-change-this-secret-key-please"))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("SECRET_KEY", errors[0])
+
+    def test_short_secret_key_rejected(self):
+        errors = production_errors(**self.settings_kwargs(secret_key="too-short-secret"))
+        self.assertTrue(any("50" in e for e in errors))
+
+    def test_local_only_allowed_hosts_rejected(self):
+        errors = production_errors(**self.settings_kwargs(allowed_hosts=["127.0.0.1", "localhost", "testserver"]))
+        self.assertTrue(any("ALLOWED_HOSTS" in e for e in errors))
+
+    def test_wildcard_allowed_hosts_rejected_even_beside_real_host(self):
+        errors = production_errors(**self.settings_kwargs(allowed_hosts=["example.com", "*"]))
+        self.assertTrue(any("'*'" in e for e in errors))
+
+    def test_sqlite_rejected_without_opt_in(self):
+        errors = production_errors(**self.settings_kwargs(database_engine="django.db.backends.sqlite3"))
+        self.assertTrue(any("DATABASE_URL" in e for e in errors))
+
+    def test_sqlite_allowed_with_explicit_opt_in(self):
+        errors = production_errors(**self.settings_kwargs(database_engine="django.db.backends.sqlite3", allow_sqlite=True))
+        self.assertEqual(errors, [])
+
+    def test_enforce_reports_every_problem_at_once(self):
+        with self.assertRaises(ImproperlyConfigured) as ctx:
+            enforce_production_settings(
+                secret_key="dev-only-change-this-secret-key-please",
+                allowed_hosts=["localhost"],
+                database_engine="django.db.backends.sqlite3",
+                allow_sqlite=False,
+            )
+        message = str(ctx.exception)
+        self.assertIn("SECRET_KEY", message)
+        self.assertIn("ALLOWED_HOSTS", message)
+        self.assertIn("DATABASE_URL", message)
+
+    def test_console_email_backend_warns(self):
+        self.assertIn("EMAIL_BACKEND", email_warning("django.core.mail.backends.console.EmailBackend"))
+        self.assertIn("EMAIL_BACKEND", email_warning("django.core.mail.backends.locmem.EmailBackend"))
+
+    def test_smtp_email_backend_is_quiet(self):
+        self.assertIsNone(email_warning("django.core.mail.backends.smtp.EmailBackend"))
+
+
+class SeedDemoCredentialTests(TestCase):
+    """Demo seeding must never ship a fixed password or run on a production flag."""
+
+    @override_settings(DEBUG=False)
+    def test_refused_when_debug_is_off(self):
+        with self.assertRaises(CommandError):
+            call_command("seed_demo")
+        self.assertEqual(User.objects.count(), 0)
+
+    @override_settings(DEBUG=False, MEDIA_ROOT=MEDIA)
+    def test_force_allows_explicit_override(self):
+        # --force only lifts the DEBUG check; a supplied password must still pass
+        # the policy, and no fixed demo password is ever used.
+        call_command("seed_demo", "--force", "--password", "Correct-Horse-Battery-9")
+        admin = User.objects.get(username="admin")
+        self.assertTrue(admin.is_superuser)
+        self.assertTrue(admin.check_password("Correct-Horse-Battery-9"))
+        self.assertFalse(admin.check_password("Demo12345!"))
+
+    @override_settings(DEBUG=True)
+    def test_weak_password_argument_rejected(self):
+        with self.assertRaises(CommandError):
+            call_command("seed_demo", "--password", "short")
+        self.assertEqual(User.objects.count(), 0)
+
+    @override_settings(DEBUG=True, MEDIA_ROOT=MEDIA)
+    def test_seeded_admin_never_uses_the_old_demo_password(self):
+        call_command("seed_demo")
+        admin = User.objects.get(username="admin")
+        self.assertFalse(admin.check_password("Demo12345!"))
+        self.assertTrue(admin.is_superuser)
+        # demo.test cannot receive mail, so these accounts are pre-verified.
+        self.assertTrue(admin.email_verified)

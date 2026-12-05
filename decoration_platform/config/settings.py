@@ -5,7 +5,10 @@ Development defaults work out of the box. For production, set the values in
 a `.env` file (see `.env.example`) and set DEBUG=False.
 """
 import os
+import sys
 from pathlib import Path
+
+import dj_database_url
 
 try:
     from dotenv import load_dotenv
@@ -134,12 +137,26 @@ TEMPLATES = [{
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
+# ---- Database ------------------------------------------------------------
+# Local development keeps SQLite. Deployments set DATABASE_URL, e.g.
+#   postgres://user:password@host:5432/dbname?sslmode=require
+# Every PaaS (Render, Railway, Fly, Heroku, Neon, Supabase) hands out such a URL.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+ALLOW_SQLITE = os.getenv("ALLOW_SQLITE", "False").lower() == "true"
+# Persistent connections cut per-request connection setup; 0 disables them.
+DB_CONN_MAX_AGE = int(os.getenv("DB_CONN_MAX_AGE", "600"))
+
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
+    "default": dj_database_url.parse(
+        DATABASE_URL or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=DB_CONN_MAX_AGE,
+        conn_health_checks=True,
+    )
 }
+if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+    # SQLite has no network latency to amortise and does not benefit from
+    # persistent connections; Django's docs recommend leaving it off there.
+    DATABASES["default"]["CONN_MAX_AGE"] = 0
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
@@ -262,3 +279,18 @@ if not DEBUG:
     # submit the domain to the HSTS preload list.
     SECURE_HSTS_INCLUDE_SUBDOMAINS = os.getenv("SECURE_HSTS_INCLUDE_SUBDOMAINS", "False").lower() == "true"
     SECURE_HSTS_PRELOAD = os.getenv("SECURE_HSTS_PRELOAD", "False").lower() == "true"
+
+    # ---- Production fail-fast -------------------------------------------
+    # Refuse to boot with a development SECRET_KEY, no real ALLOWED_HOSTS or a
+    # single-writer SQLite file; see config/production.py for the messages.
+    from config.production import email_warning, enforce_production_settings
+
+    enforce_production_settings(
+        secret_key=SECRET_KEY,
+        allowed_hosts=ALLOWED_HOSTS,
+        database_engine=DATABASES["default"]["ENGINE"],
+        allow_sqlite=ALLOW_SQLITE,
+    )
+    _email_warning = email_warning(EMAIL_BACKEND)
+    if _email_warning:
+        sys.stderr.write(f"Django settings warning: {_email_warning}\n")

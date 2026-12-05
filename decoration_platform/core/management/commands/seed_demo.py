@@ -1,14 +1,22 @@
 """python manage.py seed_demo  — fills the site with demo accounts, services, pictures, bookings and reviews.
 
 Safe to run more than once. Use --reset to wipe demo content first.
+
+The demo password is generated randomly per run and printed once; it is never a
+fixed value in the source. Because this command creates a superuser and known
+usernames, it refuses to run with DEBUG=False unless --force is passed.
 """
 import io
 import random
 from datetime import timedelta
 
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 from PIL import Image, ImageDraw, ImageFont
 
 from accounts.models import User
@@ -50,9 +58,25 @@ class Command(BaseCommand):
     help = "Create demo users, services, gallery items, bookings, reviews and FAQs."
 
     def add_arguments(self, parser):
-        parser.add_argument("--reset", action="store_true", help="Delete existing demo content first")
+        parser.add_argument("--reset", action="store_true", help="Delete existing demo content first (not users)")
+        parser.add_argument("--password", help="Password for the demo accounts (default: a random one, printed once)")
+        parser.add_argument("--force", action="store_true",
+                            help="Allow running with DEBUG=False (the environment must be disposable)")
 
     def handle(self, *args, **opts):
+        if not settings.DEBUG and not opts["force"]:
+            raise CommandError(
+                "seed_demo creates a superuser and demo accounts, so it is meant for development. "
+                "Run it with DEBUG=True, or pass --force if this environment is disposable."
+            )
+
+        password = opts["password"] or get_random_string(24)
+        if opts["password"]:
+            try:
+                validate_password(password)
+            except ValidationError as exc:
+                raise CommandError("The --password value does not meet the password policy: " + " ".join(exc.messages))
+
         if opts["reset"]:
             Review.objects.all().delete(); Booking.objects.all().delete()
             PortfolioItem.objects.all().delete(); Service.objects.all().delete()
@@ -66,14 +90,20 @@ class Command(BaseCommand):
         site.address = site.address or "Yaoundé, Cameroon"
         site.save()
 
+        created_users = []
+
         def user(username, role, first, last, **extra):
             u, created = User.objects.get_or_create(username=username, defaults={
-                "role": role, "first_name": first, "last_name": last, "email": f"{username}@demo.test", **extra})
+                "role": role, "first_name": first, "last_name": last, "email": f"{username}@demo.test",
+                # demo.test cannot receive mail, so do not strand these accounts
+                # behind REQUIRE_EMAIL_VERIFICATION.
+                "email_verified": True, **extra})
             if created:
-                u.set_password("Demo12345!")
+                u.set_password(password)
                 if role == "ADMIN":
                     u.is_staff = u.is_superuser = True
                 u.save()
+                created_users.append(username)
             return u
 
         user("admin", "ADMIN", "Site", "Admin")
@@ -140,4 +170,11 @@ class Command(BaseCommand):
                     "owner_reply": "Thank you so much, it was a pleasure!" if rating == 5 else ""})
 
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
-        self.stdout.write("Logins (password for all: Demo12345!):  admin / owner / client1 … client4")
+        if created_users:
+            self.stdout.write(f"Demo logins: admin / owner / client1 … client4  (password: {password})")
+            self.stdout.write("Store that password now — it is not saved anywhere and will not be shown again.")
+        else:
+            self.stdout.write("Demo accounts already existed; their passwords were left unchanged.")
+        self.stdout.write(self.style.WARNING(
+            "Demo accounts and content are for development only. Delete them before launch "
+            "(seed_demo --reset removes content but never users)."))
