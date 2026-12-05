@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Avg, Count
 from django.http import HttpResponse
@@ -37,11 +38,28 @@ def about(request):
 
 
 def terms(request):
-    return render(request, "core/terms.html")
+    return render(request, "core/terms.html", {"policy_version": settings.POLICY_VERSION})
 
 
 def privacy(request):
-    return render(request, "core/privacy.html")
+    return render(request, "core/privacy.html", {"policy_version": settings.POLICY_VERSION})
+
+
+def cookies(request):
+    return render(request, "core/cookies.html", {"policy_version": settings.POLICY_VERSION})
+
+
+def retention(request):
+    return render(
+        request,
+        "core/retention.html",
+        {
+            "policy_version": settings.POLICY_VERSION,
+            "chat_retention_days": settings.CHAT_RETENTION_DAYS,
+            "audit_retention_days": settings.AUDIT_LOG_RETENTION_DAYS,
+            "throttle_retention_days": settings.THROTTLE_RETENTION_DAYS,
+        },
+    )
 
 
 def contact(request):

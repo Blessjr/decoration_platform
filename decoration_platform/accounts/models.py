@@ -1,5 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from core.uploads import avatar_path
@@ -12,6 +14,9 @@ class User(AbstractUser):
         ADMIN = "ADMIN", "Admin"
 
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.CLIENT)
+    # Overridden from AbstractUser only to add the case-insensitive uniqueness
+    # constraint below; the column itself is unchanged.
+    email = models.EmailField(blank=True)
     phone = models.CharField(max_length=30, blank=True)
     avatar = models.ImageField(upload_to=avatar_path, blank=True, null=True)
 
@@ -20,6 +25,20 @@ class User(AbstractUser):
     totp_secret = models.CharField(max_length=64, blank=True)
     totp_enabled = models.BooleanField(default=False)
     totp_confirmed_at = models.DateTimeField(null=True, blank=True)
+    # Set when the account was anonymised, so support can recognise a tombstone
+    # and so nobody can register or sign in with it again.
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            # One account per address, ignoring case, but blank emails stay
+            # allowed (admin-created accounts and anonymised tombstones).
+            models.UniqueConstraint(
+                Lower("email"),
+                condition=~Q(email=""),
+                name="uniq_user_email_ci",
+            )
+        ]
 
     def save(self, *args, **kwargs):
         if self.is_superuser:
@@ -68,6 +87,35 @@ class ThrottleCounter(models.Model):
 
     def __str__(self):
         return self.key
+
+
+class PolicyConsent(models.Model):
+    """A record of which policy text a user accepted, and when.
+
+    Rows are never edited: a new policy version means a new row, which is what
+    makes the acceptance history meaningful if the wording is ever disputed.
+    """
+
+    class Kind(models.TextChoices):
+        TERMS = "terms", "Terms of Service"
+        PRIVACY = "privacy", "Privacy Policy"
+
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="consents")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    version = models.CharField(max_length=20)
+    accepted_at = models.DateTimeField(auto_now_add=True)
+    ip_address = models.CharField(max_length=45, blank=True)
+
+    class Meta:
+        ordering = ("-accepted_at",)
+        verbose_name = "policy acceptance"
+        verbose_name_plural = "policy acceptances"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "kind", "version"], name="uniq_consent_per_version")
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} accepted {self.kind} {self.version}"
 
 
 class RecoveryCode(models.Model):

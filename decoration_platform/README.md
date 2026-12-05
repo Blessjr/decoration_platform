@@ -134,6 +134,18 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
   (`AUDIT_LOG_RETENTION_DAYS`, default 365) and `python manage.py prune_throttle`
   (`THROTTLE_RETENTION_DAYS`, default 30) for the rate-limit table, which gains a row on every
   failed sign-in/2FA/reset attempt. All three support `--days` and `--dry-run`.
+- Check the audit log after every deploy and on a schedule: `python manage.py verify_audit_log`
+  recomputes the SHA-256 chain and exits non-zero if a row was edited or removed. Preserve a copy
+  of the table before investigating a failure; the command is a detector, not a repair tool.
+- Bump `POLICY_VERSION` whenever the Terms, Privacy, Cookie or Retention text changes. Registration
+  stores which version was accepted; the profile page then asks every user to accept the new one,
+  and the full acceptance history stays visible.
+- Email addresses are unique ignoring case (database constraint `uniq_user_email_ci`). The migration
+  that added it renamed any existing duplicates to `<local>+dup<id>@<domain>` and cleared their
+  verified flag; re-verify affected accounts if you see them.
+- Users can download their data and close their account from the profile page. Deletion is
+  two-step: password plus an emailed signed link, valid 24 h and bound to the password hash.
+  It anonymises the user in place (bookings are kept as business records) and signs them out.
 - Enable `REQUIRE_STAFF_2FA=True` and have every owner/admin enrol an authenticator before launch.
   Enrolling issues eight single-use recovery codes (`accounts/recovery.py`), shown once and stored
   only as SHA-256 digests; a code signs in once at the 2FA prompt and is then dead. Staff can print
@@ -180,8 +192,10 @@ then allows it with the trade-off acknowledged in `.env.example`.
 ## 6. Tests
 
 ```bash
-python manage.py test      # 114 tests: booking flow, role isolation, security headers, audit, uploads, admin,
-                           # sign-in lockout, password reset, email verification, TOTP 2FA,
-                           # production settings guard, demo-seed credential rules, and the
-                           # registration -> email -> verify and reset -> email -> new password flows
+python manage.py test      # 141 tests: booking flow, role isolation, security headers, audit chain,
+                           # uploads, admin, sign-in lockout, password reset, email verification,
+                           # TOTP 2FA and recovery codes, unique email, consent history, data export,
+                           # two-step account deletion, production settings guard, demo-seed rules,
+                           # retention jobs, and the registration -> email -> verify and
+                           # reset -> email -> new password flows
 ```

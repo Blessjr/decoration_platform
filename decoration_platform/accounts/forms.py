@@ -37,6 +37,14 @@ class RegisterForm(UserCreationForm):
         fields = ("username", "first_name", "last_name", "email", "phone", "password1", "password2")
         widgets = {"username": forms.TextInput(attrs={"autocomplete": "username"})}
 
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email and User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError(
+                "An account with this email address already exists. Sign in or reset its password."
+            )
+        return email
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # WCAG 2.2 1.3.5 + 1.3.6: help password managers + autofill.
@@ -139,10 +147,29 @@ class RecoveryRegenerateForm(forms.Form):
     )
 
 
+class DeleteAccountForm(forms.Form):
+    password = forms.CharField(
+        label="Current password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+    confirm = forms.BooleanField(
+        label="I understand that my profile, photo, messages and reviews will be removed and cannot be restored.",
+        error_messages={"required": "Tick the box to confirm you understand what deletion does."},
+    )
+
+
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("first_name", "last_name", "email", "phone", "avatar")
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email and (
+            User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists()
+        ):
+            raise forms.ValidationError("Another account already uses this email address.")
+        return email
 
     def clean_avatar(self):
         f = self.cleaned_data.get("avatar")

@@ -4,7 +4,7 @@
 <div class="container page" style="max-width:820px">
   <div class="eyebrow">Legal</div>
   <h1>Privacy Policy</h1>
-  <p class="muted small">Last updated {% now "F j, Y" %}</p>
+  <p class="muted small">Version {{ policy_version }}</p>
   <div class="card stack">
     <p>{{ site.site_name }} respects your privacy. This policy explains what we collect, how we use it, and your choices. It applies to visitors and registered clients.</p>
     <h2>Information we collect</h2>
@@ -19,11 +19,20 @@
     <h2>Sharing</h2>
     <p>We share limited details needed to fulfill a booking (for example, event information) with the business owner. Public reviews show your display name and the service reviewed. We may share data if required by law.</p>
     <h2>Cookies</h2>
-    <p>We use essential cookies for sign-in and security (CSRF protection, sessions). The optional chat assistant stores your conversation to answer you. You can disable cookies, but parts of the site may not work.</p>
+    <p>We use essential cookies for sign-in and security (CSRF protection, sessions). The optional chat assistant stores your conversation to answer you. You can disable cookies, but parts of the site may not work. See the <a href="{% url 'core:cookies' %}">Cookie Notice</a> for the full list.</p>
+    <h2>Service providers</h2>
+    <p>
+      We use a transactional email provider to deliver verification, password-reset and booking
+      messages; it receives your email address and the message content. Hosting and database
+      providers process data on our behalf under contract. If the chat assistant is enabled, your
+      messages to it are sent to an AI language-model provider to generate a reply and are stored
+      in your conversation so the thread stays coherent; do not type sensitive information into
+      the chat. We do not use your data to train models, and we do not sell personal information.
+    </p>
     <h2>Your rights</h2>
     <p>Depending on where you live (including under U.S. state privacy laws), you may have the right to access, correct, delete, or export your personal information, and to opt out of certain uses. To exercise these rights, <a href="{% url 'core:contact' %}">contact us</a>.</p>
     <h2>Data retention</h2>
-    <p>We keep account and booking records while your account is active and as needed for legal and business purposes. You may request deletion of your account.</p>
+    <p>We keep account and booking records while your account is active and as needed for legal and business purposes. Chat transcripts are deleted after {{ site.site_name }}'s configured retention window, security logs after theirs, and rate-limit counters after a month. The <a href="{% url 'core:retention' %}">Retention Schedule</a> lists each period. You may <a href="{% url 'accounts:data_export' %}">export</a> or <a href="{% url 'accounts:delete_account' %}">delete</a> your account at any time.</p>
     <h2>Security</h2>
     <p>We take reasonable measures (encryption in transit, secure passwords, access controls) to protect your information, but no method of transmission is 100% secure.</p>
     <h2>Children</h2>

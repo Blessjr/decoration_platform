@@ -14,6 +14,8 @@ from core.models import SiteSettings
 logger = logging.getLogger(__name__)
 
 SALT = "accounts.email-verification"
+DELETION_SALT = "accounts.account-deletion"
+DELETION_MAX_AGE = 86400  # one day to confirm
 
 
 def make_token(user) -> str:
@@ -60,5 +62,54 @@ def send_verification_email(request, user) -> bool:
         )
     except Exception:
         logger.exception("Could not send verification email to user %s", user.pk)
+        return False
+    return sent == 1
+
+
+def make_deletion_token(user) -> str:
+    """Sign a deletion request, binding it to the current password.
+
+    Including a fragment of the password hash means a link emailed before a
+    password change stops working, so an old mailbox cannot delete the account.
+    """
+    return signing.dumps(
+        {"uid": user.pk, "pw": user.password[-12:] if user.password else ""},
+        salt=DELETION_SALT,
+    )
+
+
+def read_deletion_token(token: str, user) -> bool:
+    try:
+        payload = signing.loads(token, salt=DELETION_SALT, max_age=DELETION_MAX_AGE)
+    except (signing.BadSignature, signing.SignatureExpired, TypeError, ValueError):
+        return False
+    return (
+        isinstance(payload, dict)
+        and payload.get("uid") == user.pk
+        and payload.get("pw") == (user.password[-12:] if user.password else "")
+    )
+
+
+def send_deletion_email(request, user, url) -> bool:
+    """Mail the final confirmation link; the caller reports failure honestly."""
+    site_name = SiteSettings.load().site_name
+    body = (
+        f"Hello {user.display_name},\n\n"
+        f"We received a request to delete your {site_name} account.\n"
+        "If this was you, open this link to confirm:\n\n"
+        f"{url}\n\n"
+        "The link expires in 24 hours. If you did not ask for this, ignore this message; "
+        "your account stays as it is.\n"
+    )
+    try:
+        sent = send_mail(
+            subject=f"Confirm account deletion for {site_name}",
+            message=body,
+            from_email=None,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except Exception:
+        logger.exception("Could not send deletion email to user %s", user.pk)
         return False
     return sent == 1

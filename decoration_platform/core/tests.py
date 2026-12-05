@@ -6,6 +6,7 @@ from io import StringIO
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.db import connection
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -18,6 +19,7 @@ from bookings.models import Booking, Review
 from catalog.models import PortfolioItem, Service, ServiceCategory
 from chatbot.models import FAQ
 from config.production import email_warning, enforce_production_settings, production_errors
+from core.audit_chain import verify_audit_chain
 from core.models import AuditLog
 
 MEDIA = tempfile.mkdtemp()
@@ -424,3 +426,69 @@ class PruneThrottleCommandTests(TestCase):
         row = self.make_counter("login-ip:" + "d" * 64, 5)
         call_command("prune_throttle", "--days", "1", stdout=StringIO())
         self.assertFalse(ThrottleCounter.objects.filter(pk=row.pk).exists())
+
+
+class AuditChainTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            "auditor", password="Str0ng!pass99", email="audit@example.com"
+        )
+
+    def make_entries(self, count=3):
+        return [
+            AuditLog.objects.create(
+                actor=self.user, actor_label="auditor", action=f"test.event{i}", summary=f"Event {i}"
+            )
+            for i in range(count)
+        ]
+
+    def test_entries_chain_and_verify(self):
+        entries = self.make_entries()
+        self.assertEqual(entries[0].prev_hash, "")
+        self.assertEqual(entries[1].prev_hash, entries[0].entry_hash)
+        self.assertEqual(entries[2].prev_hash, entries[1].entry_hash)
+        for entry in entries:
+            self.assertEqual(len(entry.entry_hash), 64)
+
+        result = verify_audit_chain()
+        self.assertTrue(result.ok, result.reason)
+        self.assertEqual(result.checked, 3)
+
+    def test_edited_row_is_detected(self):
+        entries = self.make_entries()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE core_auditlog SET summary = %s WHERE id = %s",
+                ["Quietly rewritten", entries[1].pk],
+            )
+
+        result = verify_audit_chain()
+        self.assertFalse(result.ok)
+        self.assertEqual(result.broken_id, entries[1].pk)
+
+        with self.assertRaises(SystemExit):
+            call_command("verify_audit_log", stderr=StringIO())
+
+    def test_deleted_row_breaks_the_link(self):
+        entries = self.make_entries()
+        with connection.cursor() as cursor:
+            cursor.execute("DELETE FROM core_auditlog WHERE id = %s", [entries[1].pk])
+
+        result = verify_audit_chain()
+        self.assertFalse(result.ok)
+        self.assertEqual(result.broken_id, entries[2].pk)
+        self.assertIn("does not link", result.reason)
+
+    def test_command_reports_success(self):
+        self.make_entries()
+        out = StringIO()
+        call_command("verify_audit_log", stdout=out)
+        self.assertIn("Audit chain intact: 3 entries verified.", out.getvalue())
+
+    def test_since_id_still_checks_the_link(self):
+        entries = self.make_entries()
+        with connection.cursor() as cursor:
+            cursor.execute("DELETE FROM core_auditlog WHERE id = %s", [entries[1].pk])
+        result = verify_audit_chain(since_id=entries[0].pk)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.broken_id, entries[2].pk)

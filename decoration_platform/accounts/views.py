@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import json
 import time
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login as auth_login
+from django.contrib.auth import login as auth_login, logout as auth_logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import LoginView
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -18,8 +20,9 @@ from django.views.decorators.http import require_POST
 from core.models import SiteSettings
 from core.utils import audit, client_ip
 
-from . import emails, recovery, throttle, totp
+from . import consent, emails, privacy, recovery, throttle, totp
 from .forms import (
+    DeleteAccountForm,
     ProfileForm,
     RecoveryCodeForm,
     RecoveryRegenerateForm,
@@ -320,6 +323,7 @@ def register_view(request):
             )
             if form.is_valid():
                 user = form.save()
+                consent.record(user, request=request)
                 emails.send_verification_email(request, user)
                 auth_login(request, user)
                 messages.success(
@@ -397,7 +401,126 @@ def profile(request):
     return render(
         request,
         "accounts/profile.html",
-        {"form": form, "base_template": _base_template(request.user), "active": "profile"},
+        {
+            "form": form,
+            "base_template": _base_template(request.user),
+            "active": "profile",
+            "consents": consent.history(request.user)[:10],
+            "outstanding_policies": consent.outstanding(request.user),
+            "policy_version": consent.current_version(),
+        },
+    )
+
+
+@login_required
+@require_POST
+def accept_policies(request):
+    """Record acceptance of the current Terms and Privacy Policy version."""
+    consent.record(request.user, request=request)
+    audit(request.user, "privacy.policies_accepted",
+          f"Accepted policies version {consent.current_version()}",
+          target=request.user, request=request)
+    messages.success(request, "Thank you — your acceptance has been recorded.")
+    return redirect("accounts:profile")
+
+
+@login_required
+def data_export(request):
+    """Download everything held about the signed-in user as one JSON file."""
+    user = request.user
+    if request.method == "POST":
+        wait = throttle.blocked_seconds("export-user", user.pk)
+        if wait:
+            messages.error(request, f"Please wait {throttle.humanize(wait)} before exporting again.")
+            return redirect("accounts:data_export")
+        throttle.record("export-user", user.pk, limit=5, window_seconds=3600, block_seconds=3600)
+        audit(user, "privacy.data_exported", "Downloaded a copy of their data", target=user, request=request)
+        body = json.dumps(privacy.account_export(user), indent=2, ensure_ascii=False)
+        response = HttpResponse(body, content_type="application/json; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="{privacy.export_filename(user)}"'
+        )
+        return response
+    return render(
+        request,
+        "accounts/data_export.html",
+        {"base_template": _base_template(user), "active": "profile"},
+    )
+
+
+@login_required
+def delete_account(request):
+    """Step one: password check, then email a signed confirmation link."""
+    user = request.user
+    if not privacy.can_delete(user):
+        messages.error(request, "Superuser accounts cannot be deleted from this page.")
+        return redirect("accounts:profile")
+    form = DeleteAccountForm(request.POST or None)
+    if request.method == "POST":
+        wait = throttle.blocked_seconds("delete-user", user.pk)
+        if wait:
+            form.add_error(None, _lockout_message(wait))
+        elif form.is_valid():
+            if not user.check_password(form.cleaned_data["password"]):
+                form.add_error("password", "That password is not correct.")
+            else:
+                throttle.record(
+                    "delete-user", user.pk, limit=3, window_seconds=3600, block_seconds=3600
+                )
+                token = emails.make_deletion_token(user)
+                url = request.build_absolute_uri(
+                    reverse("accounts:delete_account_confirm", args=[token])
+                )
+                if emails.send_deletion_email(request, user, url):
+                    audit(user, "privacy.deletion_requested",
+                          "Requested account deletion", target=user, request=request)
+                    return redirect("accounts:delete_account_sent")
+                form.add_error(
+                    None,
+                    "We could not send the confirmation email. Nothing has been deleted; "
+                    "please try again later.",
+                )
+    return render(
+        request,
+        "accounts/delete_account.html",
+        {"form": form, "base_template": _base_template(user), "active": "profile"},
+    )
+
+
+@login_required
+def delete_account_sent(request):
+    return render(
+        request,
+        "accounts/delete_account_sent.html",
+        {"base_template": _base_template(request.user), "active": "profile"},
+    )
+
+
+@login_required
+def delete_account_confirm(request, token):
+    """Step two: the emailed link, then anonymise the account."""
+    user = request.user
+    if not emails.read_deletion_token(token, user):
+        messages.error(request, "That confirmation link is invalid or has expired.")
+        return redirect("accounts:delete_account")
+    if not privacy.can_delete(user):
+        messages.error(request, "Superuser accounts cannot be deleted from this page.")
+        return redirect("accounts:profile")
+    if request.method == "POST":
+        privacy.anonymize(user)
+        audit(user, "privacy.account_deleted", "Account anonymised at the owner's request",
+              target=user, request=request)
+        auth_logout(request)
+        messages.success(
+            request,
+            "Your account has been deleted. Bookings already placed are kept as "
+            "anonymised business records; everything that identified you has been removed.",
+        )
+        return redirect("core:home")
+    return render(
+        request,
+        "accounts/delete_account_confirm.html",
+        {"base_template": _base_template(user), "active": "profile"},
     )
 
 

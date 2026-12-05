@@ -28,4 +28,9 @@ urlpatterns = [
     path("password-change/done/", views.PasswordChangeDoneView.as_view(), name="password_change_done"),
     path("go/", views.dashboard_redirect, name="dashboard"),
     path("profile/", views.profile, name="profile"),
+    path("policies/accept/", views.accept_policies, name="accept_policies"),
+    path("privacy/export/", views.data_export, name="data_export"),
+    path("privacy/delete/", views.delete_account, name="delete_account"),
+    path("privacy/delete/sent/", views.delete_account_sent, name="delete_account_sent"),
+    path("privacy/delete/<str:token>/", views.delete_account_confirm, name="delete_account_confirm"),
 ]

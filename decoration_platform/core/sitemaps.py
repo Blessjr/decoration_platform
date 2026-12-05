@@ -21,6 +21,8 @@ class StaticViewSitemap(Sitemap):
             "core:contact",
             "core:terms",
             "core:privacy",
+            "core:cookies",
+            "core:retention",
         ]
 
     def location(self, item):

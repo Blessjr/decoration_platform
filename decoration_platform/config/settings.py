@@ -269,6 +269,9 @@ CHAT_RETENTION_DAYS = int(os.getenv("CHAT_RETENTION_DAYS", "180"))
 AUDIT_LOG_RETENTION_DAYS = int(os.getenv("AUDIT_LOG_RETENTION_DAYS", "365"))
 # Failed sign-ins/2FA/reset attempts each leave one throttle row; prune the rest.
 THROTTLE_RETENTION_DAYS = int(os.getenv("THROTTLE_RETENTION_DAYS", "30"))
+# Bump this date whenever the Terms/Privacy text changes: registration records
+# which version each user accepted, and the profile page asks them to re-accept.
+POLICY_VERSION = os.getenv("POLICY_VERSION", "2026-12-05")
 
 # ---- Security headers ----------------------------------------------------
 # Set CSP_ENABLED=False only as a temporary rollback; the policy is strict
