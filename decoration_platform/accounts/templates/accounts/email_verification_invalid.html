@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Verification link invalid{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="auth-wrap signup-wrap">
+    <div class="signup-card">
+      <div class="signup-header">
+        <span class="signup-icon" aria-hidden="true">{% include "partials/icon.html" with icon="mail" %}</span>
+        <h1>This link is no longer valid</h1>
+        <p class="signup-subtitle">
+          The verification link is invalid or has expired. Sign in and request a new one
+          from your profile.
+        </p>
+      </div>
+      <p class="signup-footer">
+        <a href="{% url 'accounts:login' %}">Sign in</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

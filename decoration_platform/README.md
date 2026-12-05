@@ -90,6 +90,14 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
 - Deactivated users cannot log in; admins can't edit themselves or other admins (unless superuser).
 - Strict Content-Security-Policy (`script-src 'self'`), Permissions-Policy, CORP and standalone error pages.
   Django's own admin gets a relaxed inline-script policy; the public site has no inline scripts.
+- Sign-in is throttled per account (5 failures) and per IP (20 failures) in a 15-minute window,
+  with a 15-minute lockout; counters live in the database so every worker enforces them and are cleared
+  by a successful sign-in.
+- Password reset (signed, single-use, one hour), password change and email verification are built in.
+  Reset requests are rate-limited and reveal nothing about whether an address exists.
+- TOTP two-factor authentication can be enabled by any user in **My profile**; set
+  `REQUIRE_STAFF_2FA=True` to require it for owner/admin/staff accounts before they can open a dashboard.
+- Passwords use Argon2 and must be at least 12 characters.
 - Staff/superuser sessions expire after `STAFF_SESSION_IDLE_SECONDS` of inactivity (default 8 h).
 - Authentication events (sign-in, sign-out, failures), booking decisions and branding changes are written to
   the append-only `AuditLog`; entries cannot be edited in place.
@@ -110,6 +118,8 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
 - Schedule retention jobs (cron/systemd timer): `python manage.py prune_chat`
   (`CHAT_RETENTION_DAYS`, default 180) and `python manage.py prune_audit_log`
   (`AUDIT_LOG_RETENTION_DAYS`, default 365). Both support `--days` and `--dry-run`.
+- Enable `REQUIRE_STAFF_2FA=True` and have every owner/admin enrol an authenticator before launch.
+- After existing users have confirmed their addresses, set `REQUIRE_EMAIL_VERIFICATION=True`.
 - Restrict `/django-admin/` and `/admin-panel/` to trusted IPs, a VPN, or SSO at the reverse
   proxy; the custom path is obscurity, not access control.
 - Decide HSTS scope: set `SECURE_HSTS_INCLUDE_SUBDOMAINS=True` and `SECURE_HSTS_PRELOAD=True`
@@ -125,5 +135,6 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
 ## 6. Tests
 
 ```bash
-python manage.py test      # 67 tests: booking flow, role isolation, security headers, audit, uploads, admin
+python manage.py test      # 90 tests: booking flow, role isolation, security headers, audit, uploads, admin,
+                           # sign-in lockout, password reset, email verification and TOTP 2FA
 ```

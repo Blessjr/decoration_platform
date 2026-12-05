@@ -1,12 +1,72 @@
+from __future__ import annotations
+
+import time
+
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login as auth_login
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect, render
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
 from core.models import SiteSettings
+from core.utils import audit, client_ip
 
-from .forms import ProfileForm, RegisterForm
+from . import emails, throttle, totp
+from .forms import (
+    ProfileForm,
+    RegisterForm,
+    StyledPasswordResetForm,
+    TwoFactorDisableForm,
+    TwoFactorForm,
+)
+from .models import User
+
+OTP_SESSION_KEYS = ("_otp_user_id", "_otp_started", "_otp_next")
+
+
+def _safe_next(request, candidate):
+    if candidate and url_has_allowed_host_and_scheme(
+        candidate, {request.get_host()}, require_https=request.is_secure()
+    ):
+        return candidate
+    return reverse("accounts:dashboard")
+
+
+def _lockout_message(seconds: int) -> str:
+    return (
+        "Too many failed sign-in attempts. "
+        f"Try again in {throttle.humanize(seconds)}."
+    )
+
+
+def _clear_pending_otp(request) -> None:
+    for key in OTP_SESSION_KEYS:
+        request.session.pop(key, None)
+
+
+def _pending_otp_user(request):
+    """Return (user, next_url) for a valid pending challenge, else (None, None)."""
+    uid = request.session.get("_otp_user_id")
+    started = request.session.get("_otp_started") or 0
+    try:
+        fresh = time.time() - float(started) <= settings.OTP_CHALLENGE_SECONDS
+    except (TypeError, ValueError):
+        fresh = False
+    if not uid or not fresh:
+        _clear_pending_otp(request)
+        return None, None
+    user = User.objects.filter(pk=uid, is_active=True, totp_enabled=True).first()
+    if user is None:
+        _clear_pending_otp(request)
+        return None, None
+    return user, _safe_next(request, request.session.get("_otp_next"))
 
 
 class BrandedLoginView(LoginView):
@@ -20,17 +80,221 @@ class BrandedLoginView(LoginView):
         context["site"] = SiteSettings.load()
         return context
 
+    def post(self, request, *args, **kwargs):
+        username = (request.POST.get("username") or "").strip()
+        wait = throttle.blocked_seconds("login-ip", client_ip(request))
+        if username:
+            wait = max(wait, throttle.blocked_seconds("login-user", username.lower()))
+        if wait:
+            form = self.get_form()
+            form.add_error(None, _lockout_message(wait))
+            return self.render_to_response(self.get_context_data(form=form), status=429)
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        user = form.get_user()
+        if user.totp_enabled:
+            request = self.request
+            request.session.cycle_key()
+            request.session["_otp_user_id"] = user.pk
+            request.session["_otp_started"] = time.time()
+            request.session["_otp_next"] = self.get_success_url()
+            return redirect("accounts:two_factor")
+        return super().form_valid(form)
+
+
+def two_factor(request):
+    """Second step of sign-in: verify the authenticator code before logging in."""
+    if request.user.is_authenticated:
+        return redirect("accounts:dashboard")
+    user, next_url = _pending_otp_user(request)
+    if user is None:
+        messages.error(request, "Your sign-in session expired. Please log in again.")
+        return redirect("accounts:login")
+
+    form = TwoFactorForm(request.POST or None)
+    if request.method == "POST":
+        wait = throttle.blocked_seconds("otp-user", user.pk)
+        if wait:
+            form.add_error(None, _lockout_message(wait))
+        elif form.is_valid():
+            if totp.verify(user.totp_secret, form.cleaned_data["code"]):
+                throttle.reset("otp-user", user.pk)
+                _clear_pending_otp(request)
+                auth_login(request, user)
+                messages.success(request, "Signed in.")
+                return redirect(next_url)
+            throttle.record("otp-user", user.pk, limit=5, window_seconds=600, block_seconds=600)
+            form.add_error(None, "That code is not valid. Check your authenticator app.")
+    return render(
+        request,
+        "accounts/two_factor.html",
+        {"form": form, "username": user.username},
+        status=429 if form.non_field_errors() and throttle.blocked_seconds("otp-user", user.pk) else 200,
+    )
+
+
+@login_required
+def totp_setup(request):
+    """Enrol the signed-in user in TOTP, or show the disable form when enabled."""
+    user = request.user
+    error = ""
+    secret = request.session.get("_totp_pending_secret")
+
+    if request.method == "POST":
+        form = TwoFactorForm(request.POST)
+        if user.totp_enabled:
+            messages.info(request, "Two-factor authentication is already enabled.")
+            return redirect("accounts:totp_setup")
+        if form.is_valid() and secret and totp.verify(secret, form.cleaned_data["code"]):
+            user.totp_secret = secret
+            user.totp_enabled = True
+            user.totp_confirmed_at = timezone.now()
+            user.save(update_fields=["totp_secret", "totp_enabled", "totp_confirmed_at"])
+            request.session.pop("_totp_pending_secret", None)
+            audit(user, "auth.2fa_enabled", "Enabled two-factor authentication", target=user, request=request)
+            messages.success(request, "Two-factor authentication is now enabled.")
+            return redirect("accounts:profile")
+        error = "That code did not match. Check your authenticator app and try again."
+    else:
+        form = TwoFactorForm()
+        if not user.totp_enabled and not secret:
+            secret = totp.new_secret()
+            request.session["_totp_pending_secret"] = secret
+
+    uri = ""
+    if secret and not user.totp_enabled:
+        uri = totp.provisioning_uri(secret, user.username, SiteSettings.load().site_name)
+
+    return render(
+        request,
+        "accounts/totp_setup.html",
+        {
+            "base_template": _base_template(user),
+            "form": form,
+            "disable_form": TwoFactorDisableForm(),
+            "secret": secret if not user.totp_enabled else "",
+            "uri": uri,
+            "error": error,
+            "enabled": user.totp_enabled,
+        },
+    )
+
+
+@login_required
+@require_POST
+def totp_disable(request):
+    user = request.user
+    if not user.totp_enabled:
+        messages.info(request, "Two-factor authentication is not enabled.")
+        return redirect("accounts:totp_setup")
+    if getattr(settings, "REQUIRE_STAFF_2FA", False) and user.is_privileged:
+        messages.error(request, "Two-factor authentication is required for staff accounts.")
+        return redirect("accounts:totp_setup")
+
+    form = TwoFactorDisableForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Enter your password and a current authentication code.")
+        return redirect("accounts:totp_setup")
+    if not user.check_password(form.cleaned_data["password"]):
+        messages.error(request, "That password is not correct.")
+        return redirect("accounts:totp_setup")
+    if not totp.verify(user.totp_secret, form.cleaned_data["code"]):
+        messages.error(request, "That authentication code is not valid.")
+        return redirect("accounts:totp_setup")
+
+    user.totp_enabled = False
+    user.totp_secret = ""
+    user.totp_confirmed_at = None
+    user.save(update_fields=["totp_enabled", "totp_secret", "totp_confirmed_at"])
+    audit(user, "auth.2fa_disabled", "Disabled two-factor authentication", target=user, request=request)
+    messages.success(request, "Two-factor authentication has been disabled.")
+    return redirect("accounts:profile")
+
+
+def _base_template(user) -> str:
+    role = user.effective_role.lower()
+    return {
+        "client": "client_portal/base.html",
+        "owner": "owner_portal/base.html",
+        "admin": "admin_portal/base.html",
+    }[role]
+
 
 def register_view(request):
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
     form = RegisterForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        user = form.save()
-        login(request, user)
-        messages.success(request, "Welcome! Your account has been created.")
-        return redirect("accounts:dashboard")
+    if request.method == "POST":
+        wait = throttle.blocked_seconds("register-ip", client_ip(request))
+        if wait:
+            form.add_error(None, _lockout_message(wait))
+        else:
+            throttle.record(
+                "register-ip", client_ip(request),
+                limit=10, window_seconds=3600, block_seconds=3600,
+            )
+            if form.is_valid():
+                user = form.save()
+                emails.send_verification_email(request, user)
+                auth_login(request, user)
+                messages.success(
+                    request,
+                    "Welcome! Your account has been created. "
+                    "Check your email to verify your address.",
+                )
+                return redirect("accounts:dashboard")
     return render(request, "accounts/register.html", {"form": form})
+
+
+def verify_email(request, token):
+    payload = emails.read_token(token)
+    user = None
+    if payload:
+        user = User.objects.filter(pk=payload.get("uid")).first()
+    if user is None or (payload or {}).get("email", "").lower() != (user.email or "").lower():
+        return render(request, "accounts/email_verification_invalid.html", status=400)
+
+    if not user.email_verified:
+        user.email_verified = True
+        user.save(update_fields=["email_verified"])
+        audit(user, "account.email_verified", "Verified email address", target=user, request=request)
+    messages.success(request, "Your email address is verified.")
+    if request.user.is_authenticated:
+        return redirect("accounts:dashboard")
+    return redirect("accounts:login")
+
+
+@login_required
+@require_POST
+def resend_verification(request):
+    user = request.user
+    next_url = _safe_next(request, request.POST.get("next"))
+    if user.email_verified:
+        messages.info(request, "Your email address is already verified.")
+        return redirect(next_url)
+    wait = throttle.blocked_seconds("verify-resend", user.pk)
+    if wait:
+        messages.error(request, f"Please wait {throttle.humanize(wait)} before requesting another email.")
+        return redirect(next_url)
+    throttle.record("verify-resend", user.pk, limit=3, window_seconds=3600, block_seconds=3600)
+    if emails.send_verification_email(request, user):
+        audit(user, "account.verification_sent", "Sent email verification link", target=user, request=request)
+        messages.success(request, "Verification email sent. Check your inbox.")
+    else:
+        messages.error(request, "We could not send the verification email. Try again later.")
+    return redirect(next_url)
+
+
+@login_required
+def email_verification_notice(request):
+    if request.user.email_verified:
+        return redirect("accounts:dashboard")
+    return render(
+        request,
+        "accounts/email_verification_notice.html",
+        {"base_template": _base_template(request.user), "active": ""},
+    )
 
 
 @login_required
@@ -46,7 +310,60 @@ def profile(request):
         form.save()
         messages.success(request, "Profile updated.")
         return redirect("accounts:profile")
-    role = request.user.effective_role.lower()
-    base = {"client": "client_portal/base.html", "owner": "owner_portal/base.html",
-            "admin": "admin_portal/base.html"}[role]
-    return render(request, "accounts/profile.html", {"form": form, "base_template": base, "active": "profile"})
+    return render(
+        request,
+        "accounts/profile.html",
+        {"form": form, "base_template": _base_template(request.user), "active": "profile"},
+    )
+
+
+class ThrottledPasswordResetView(auth_views.PasswordResetView):
+    template_name = "accounts/password_reset_form.html"
+    email_template_name = "accounts/password_reset_email.txt"
+    subject_template_name = "accounts/password_reset_subject.txt"
+    form_class = StyledPasswordResetForm
+    success_url = reverse_lazy("accounts:password_reset_done")
+
+    def dispatch(self, request, *args, **kwargs):
+        self.extra_email_context = {"site_name": SiteSettings.load().site_name}
+        return super().dispatch(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        ip = client_ip(request)
+        wait = throttle.blocked_seconds("pwreset-ip", ip)
+        if wait:
+            messages.error(request, _lockout_message(wait))
+            return redirect("accounts:password_reset_done")
+        throttle.record("pwreset-ip", ip, limit=5, window_seconds=3600, block_seconds=3600)
+        return super().post(request, *args, **kwargs)
+
+
+class PasswordResetDoneView(auth_views.PasswordResetDoneView):
+    template_name = "accounts/password_reset_done.html"
+
+
+class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
+    template_name = "accounts/password_reset_confirm.html"
+    success_url = reverse_lazy("accounts:password_reset_complete")
+
+
+class PasswordResetCompleteView(auth_views.PasswordResetCompleteView):
+    template_name = "accounts/password_reset_complete.html"
+
+
+class _DashboardTemplateMixin:
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["base_template"] = _base_template(self.request.user)
+        context.setdefault("active", "profile")
+        return context
+
+
+class PasswordChangeView(_DashboardTemplateMixin, auth_views.PasswordChangeView):
+    template_name = "accounts/password_change_form.html"
+    form_class = PasswordChangeForm
+    success_url = reverse_lazy("accounts:password_change_done")
+
+
+class PasswordChangeDoneView(_DashboardTemplateMixin, auth_views.PasswordChangeDoneView):
+    template_name = "accounts/password_change_done.html"

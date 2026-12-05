@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.forms import PasswordResetForm, UserCreationForm
 from django.utils.safestring import mark_safe
 
 from core.images import optimize_image
@@ -51,6 +51,58 @@ class RegisterForm(UserCreationForm):
         if commit:
             user.save()
         return user
+
+
+class StyledPasswordResetForm(PasswordResetForm):
+    """Same enumeration-safe behaviour as Django's form, with our widget attrs."""
+
+    email = forms.EmailField(
+        max_length=254,
+        label="Email address",
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "placeholder": "you@example.com"}),
+    )
+
+
+class TwoFactorForm(forms.Form):
+    code = forms.CharField(
+        max_length=8,
+        label="Authentication code",
+        widget=forms.TextInput(
+            attrs={
+                "inputmode": "numeric",
+                "autocomplete": "one-time-code",
+                "autocapitalize": "off",
+                "spellcheck": "false",
+                "placeholder": "123456",
+            }
+        ),
+    )
+
+    def clean_code(self):
+        code = self.cleaned_data["code"].strip().replace(" ", "").replace("-", "")
+        if not code.isdigit() or len(code) != 6:
+            raise forms.ValidationError("Enter the 6-digit code from your authenticator app.")
+        return code
+
+
+class TwoFactorDisableForm(forms.Form):
+    password = forms.CharField(
+        label="Current password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+    code = forms.CharField(
+        max_length=8,
+        label="Authentication code",
+        widget=forms.TextInput(
+            attrs={"inputmode": "numeric", "autocomplete": "one-time-code", "placeholder": "123456"}
+        ),
+    )
+
+    def clean_code(self):
+        code = self.cleaned_data["code"].strip().replace(" ", "").replace("-", "")
+        if not code.isdigit() or len(code) != 6:
+            raise forms.ValidationError("Enter the 6-digit code from your authenticator app.")
+        return code
 
 
 class ProfileForm(forms.ModelForm):
