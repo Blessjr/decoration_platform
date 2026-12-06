@@ -6,7 +6,7 @@
   {% for c in chats %}
     <a class="list-row" href="{% url 'chatbot:conversation_detail' c.pk %}">
       <div class="avatar">{% if c.user %}{{ c.user.initial }}{% else %}?{% endif %}</div>
-      <div class="grow"><strong>{{ c.user.display_name|default:"Visitor" }}</strong><span class="small muted">{{ c.messages.all|length }} messages · {{ c.created_at|date:"M d, Y, g:i A" }}</span></div>
+      <div class="grow"><strong>{{ c.user.display_name|default:"Visitor" }}</strong><span class="small muted">{{ c.message_count }} messages · {{ c.created_at|date:"M d, Y, g:i A" }}</span></div>
       <span class="btn btn-soft btn-sm">Open</span>
     </a>
   {% empty %}<div class="empty"><div class="big">{% include "partials/icon.html" with icon="chat" %}</div>No conversations yet.</div>{% endfor %}

@@ -157,6 +157,36 @@ if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
     # SQLite has no network latency to amortise and does not benefit from
     # persistent connections; Django's docs recommend leaving it off there.
     DATABASES["default"]["CONN_MAX_AGE"] = 0
+# Multi-write actions (booking + notification + audit, decisions, deletions)
+# are all-or-nothing per request. Set DB_ATOMIC_REQUESTS=False only if a view
+# needs to stream while holding a transaction open.
+DB_ATOMIC_REQUESTS = os.getenv("DB_ATOMIC_REQUESTS", "True").lower() == "true"
+DATABASES["default"]["ATOMIC_REQUESTS"] = DB_ATOMIC_REQUESTS
+
+# ---- Cache ---------------------------------------------------------------
+# LocMem is per-process, which is fine for one worker and wrong for several:
+# set REDIS_URL so every worker shares one cache (and the health check can
+# prove it). RedisCache ships with Django; only the `redis` client is extra.
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "TIMEOUT": 300,
+            "KEY_PREFIX": "decoration",
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "decoration-platform",
+            "TIMEOUT": 300,
+        }
+    }
+# SiteSettings is read on every rendered page; cache it and invalidate on save.
+SITE_CACHE_SECONDS = int(os.getenv("SITE_CACHE_SECONDS", "300"))
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
@@ -207,14 +237,18 @@ CURRENCY_CODE = os.getenv("CURRENCY_CODE", "USD")
 CURRENCY_SYMBOL = os.getenv("CURRENCY_SYMBOL", "$")
 CURRENCY_NAME = os.getenv("CURRENCY_NAME", "US dollars")
 
-# ---- Localization of site copy -------------------------------------------
-SITE_LANGUAGE = os.getenv("SITE_LANGUAGE", "en")
-
-STATIC_URL = "static/"
+# ---- Static and media assets ----------------------------------------------
+# Serve assets from a CDN or a separate cookie-less domain by setting
+# CDN_URL=https://cdn.example.com; leave it empty to serve them same-origin.
+CDN_URL = os.getenv("CDN_URL", "").strip().rstrip("/")
+ASSET_BASE = f"{CDN_URL}/" if CDN_URL else ""
+STATIC_URL = ASSET_BASE + "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
-MEDIA_URL = "media/"
+MEDIA_URL = ASSET_BASE + "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+TEST_RUNNER = "config.test_runner.CacheIsolatedTestRunner"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "accounts:login"
@@ -253,6 +287,10 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "")  # optional override; sensible defaults are used otherwise
 CHATBOT_RATE_LIMIT_PER_MINUTE = int(os.getenv("CHATBOT_RATE_LIMIT_PER_MINUTE", "12"))
+# After this many consecutive AI-provider failures, answer from the built-in
+# engine for CHATBOT_AI_COOLDOWN_SECONDS instead of waiting on the provider.
+CHATBOT_AI_FAILURE_THRESHOLD = int(os.getenv("CHATBOT_AI_FAILURE_THRESHOLD", "3"))
+CHATBOT_AI_COOLDOWN_SECONDS = int(os.getenv("CHATBOT_AI_COOLDOWN_SECONDS", "120"))
 
 # ---- Security -------------------------------------------------------------
 # Baseline hardening aligned with OWASP / US FTC Safeguards + Section 508 hosting.
@@ -312,3 +350,29 @@ if not DEBUG:
     _email_warning = email_warning(EMAIL_BACKEND, DEFAULT_FROM_EMAIL)
     if _email_warning:
         sys.stderr.write(f"Django settings warning: {_email_warning}\n")
+
+# ---- Error tracking ------------------------------------------------------
+# Opt-in: set SENTRY_DSN to ship exceptions to Sentry. Request bodies are never
+# attached, so passwords and reset links cannot leak into an issue.
+SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+    except ImportError:  # requirements.txt ships it, but never crash the app
+        sys.stderr.write(
+            "Django settings warning: SENTRY_DSN is set but sentry-sdk is not installed.\n"
+        )
+    else:
+        try:
+            sentry_sdk.init(
+                dsn=SENTRY_DSN,
+                environment=os.getenv("SENTRY_ENVIRONMENT", "development" if DEBUG else "production"),
+                release=os.getenv("SENTRY_RELEASE") or None,
+                traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0")),
+                send_default_pii=False,
+                max_request_body_size="never",
+                integrations=[DjangoIntegration()],
+            )
+        except Exception:  # a malformed DSN must not stop the site booting
+            sys.stderr.write("Django settings warning: could not initialise Sentry from SENTRY_DSN.\n")

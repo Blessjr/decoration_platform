@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  DEBUG: "False"
+  SECRET_KEY: ci-only-secret-key-not-used-in-production-0123456789abcdef
+  ALLOWED_HOSTS: example.com
+  DATABASE_URL: sqlite:///ci.sqlite3
+  EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: Django system check (deploy)
+        run: python manage.py check --deploy
+
+      - name: Detect missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run test suite
+        run: python manage.py test
+
+      - name: Audit dependencies for known vulnerabilities
+        run: pip-audit -r requirements.txt
+
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Verify the lockfile matches requirements.txt
+        run: |
+          pip install pip-audit
+          pip install -r requirements.txt
+          pip install pip-tools
+          pip-compile --strip-extras --quiet requirements.txt --output-file /tmp/expected.lock
+          diff <(sort /tmp/expected.lock) <(sort requirements.lock)

@@ -1,7 +1,8 @@
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Avg, Count
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.http import require_GET
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -9,6 +10,7 @@ from django.views.decorators.http import require_POST
 from bookings.models import Review
 from catalog.models import PortfolioItem, Service
 
+from . import health
 from .models import Notification
 
 
@@ -35,6 +37,18 @@ def home(request):
 
 def about(request):
     return render(request, "core/about.html")
+
+
+@require_GET
+def healthz(request):
+    """Readiness probe: 200 when the database and cache answer, 503 otherwise."""
+    ok, checks = health.run_checks()
+    response = JsonResponse(
+        {"status": "ok" if ok else "unavailable", "checks": checks},
+        status=200 if ok else 503,
+    )
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 def terms(request):

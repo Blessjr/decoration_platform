@@ -492,3 +492,134 @@ class AuditChainTests(TestCase):
         result = verify_audit_chain(since_id=entries[0].pk)
         self.assertFalse(result.ok)
         self.assertEqual(result.broken_id, entries[2].pk)
+
+
+class HealthCheckTests(TestCase):
+    def test_ready_reports_ok(self):
+        response = self.client.get(reverse("healthz"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")
+        self.assertEqual(response.json()["checks"], {"database": "ok", "cache": "ok"})
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_database_failure_returns_503(self):
+        from unittest import mock
+
+        with mock.patch("core.health.check_database", return_value="error"):
+            response = self.client.get(reverse("healthz"))
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["checks"]["database"], "error")
+
+    def test_cache_failure_returns_503(self):
+        from unittest import mock
+
+        with mock.patch("core.health.check_cache", return_value="error"):
+            response = self.client.get(reverse("healthz"))
+        self.assertEqual(response.status_code, 503)
+
+
+class SiteSettingsCacheTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_save_invalidates_the_cached_copy(self):
+        from core.models import SiteSettings
+
+        site = SiteSettings.load()
+        original = site.site_name
+        site.site_name = "Cached Brand"
+        site.save()
+
+        self.assertEqual(SiteSettings.load().site_name, "Cached Brand")
+        site.site_name = original
+        site.save()
+
+    def test_direct_sql_edit_serves_the_cached_copy_until_expiry(self):
+        from core.models import SiteSettings
+
+        site = SiteSettings.load()
+        SiteSettings.objects.filter(pk=1).update(site_name="Bypassed")
+        self.assertEqual(SiteSettings.load().site_name, site.site_name)
+
+
+class DashboardQueryCountTests(TestCase):
+    """A growing number of rows must not multiply the queries per dashboard."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            "qowner", password="Str0ng!pass99", role="OWNER", email="qowner@example.com"
+        )
+        self.admin = User.objects.create_superuser(
+            "qadmin", password="Str0ng!pass99", email="qadmin@example.com"
+        )
+        service = Service.objects.create(name="Query Hall", description="x", starting_price=500)
+        for i in range(6):
+            client = User.objects.create_user(
+                f"qclient{i}", password="Str0ng!pass99", email=f"qclient{i}@example.com"
+            )
+            Booking.objects.create(
+                client=client,
+                service=service,
+                event_date=timezone.localdate(),
+                event_location="Hall",
+                status=Booking.Status.PENDING,
+            )
+            Review.objects.create(client=client, service=service, rating=5, comment="Great")
+
+    def test_owner_dashboard_does_not_scale_queries_with_rows(self):
+        from django.test.utils import CaptureQueriesContext
+
+        self.client.force_login(self.owner)
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(reverse("owner_portal:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(len(ctx), 30, [q["sql"] for q in ctx.captured_queries])
+
+    def test_admin_dashboard_does_not_scale_queries_with_rows(self):
+        from django.test.utils import CaptureQueriesContext
+
+        self.client.force_login(self.admin)
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(reverse("admin_portal:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(len(ctx), 40, [q["sql"] for q in ctx.captured_queries])
+
+
+class AccessibilityTests(TestCase):
+    """Static markup invariants that assistive tech depends on."""
+
+    PAGES = ("core:home", "core:about", "core:contact", "core:privacy",
+             "core:terms", "core:cookies", "core:retention",
+             "catalog:services", "catalog:gallery")
+
+    def test_pages_declare_language_and_a_skip_link(self):
+        for name in self.PAGES:
+            with self.subTest(page=name):
+                html = self.client.get(reverse(name)).content.decode()
+                self.assertIn('<html lang="', html)
+                self.assertIn('class="skip-link" href="#main"', html)
+                self.assertIn('<main id="main"', html)
+
+    def test_no_image_is_missing_alt_text(self):
+        import re
+
+        for name in self.PAGES:
+            with self.subTest(page=name):
+                html = self.client.get(reverse(name)).content.decode()
+                self.assertFalse(
+                    re.search(r"<img(?![^>]*\balt=)[^>]*>", html),
+                    f"an <img> on {name} has no alt attribute",
+                )
+
+    def test_form_controls_on_the_login_page_are_labelled(self):
+        html = self.client.get(reverse("accounts:login")).content.decode()
+        import re
+
+        for field_id in re.findall(r'<input[^>]*\bid="([^"]+)"[^>]*>', html):
+            if 'type="hidden"' in re.search(rf'<input[^>]*\bid="{field_id}"[^>]*>', html).group(0):
+                continue
+            self.assertIn(f'for="{field_id}"', html, f"no label for #{field_id}")
+        self.assertIn('aria-controls="site-nav"', html)  # mobile nav is a real button with state

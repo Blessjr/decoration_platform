@@ -2,6 +2,7 @@ import hashlib
 import json
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import models, transaction
 from django.utils import timezone
 
@@ -59,13 +60,29 @@ class SiteSettings(models.Model):
         """Whether white text on the brand color reaches WCAG AA (4.5:1)."""
         return contrast_ratio(self.brand_color_safe, "#ffffff") >= 4.5
 
+    CACHE_KEY = "core.sitesettings.v1"
+
     def save(self, *args, **kwargs):
         self.pk = 1  # enforce singleton
         super().save(*args, **kwargs)
+        cache.delete(self.CACHE_KEY)
+
+    def delete(self, *args, **kwargs):
+        result = super().delete(*args, **kwargs)
+        cache.delete(self.CACHE_KEY)
+        return result
 
     @classmethod
     def load(cls):
-        obj, _ = cls.objects.get_or_create(pk=1)
+        """Singleton, cached because every rendered page reads it.
+
+        Writes clear the key in ``save``/``delete``, so branding changes appear
+        immediately; the timeout is only a backstop after a direct SQL edit.
+        """
+        obj = cache.get(cls.CACHE_KEY)
+        if obj is None:
+            obj, _ = cls.objects.get_or_create(pk=1)
+            cache.set(cls.CACHE_KEY, obj, settings.SITE_CACHE_SECONDS)
         return obj
 
 

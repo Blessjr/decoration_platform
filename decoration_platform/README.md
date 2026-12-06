@@ -106,6 +106,12 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
 
 ## 5. Before going live
 
+> Step-by-step run book: see **[DEPLOYMENT.md](DEPLOYMENT.md)** (environment, migrate, gunicorn,
+> health check, cron jobs, demo-data cleanup, incident checklist). CI runs `manage.py check --deploy`,
+> `makemigrations --check`, the full test suite and `pip-audit` on every push
+> (`.github/workflows/ci.yml`); `requirements.lock` is the pinned install set and CI fails if it
+> drifts from `requirements.txt`.
+
 - `DEBUG=False`, a strong `SECRET_KEY`, correct `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` in `.env`.
   With `DEBUG=False` the app now **refuses to start** if `SECRET_KEY` is still the development
   default (or shorter than 50 characters), `ALLOWED_HOSTS` contains no real hostname or `*`, or the
@@ -165,6 +171,37 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
   if proposals/client photos must be access-controlled.
 - Payments are not included (deposit handled offline); add a mobile-money/payment provider if needed.
 
+### Reliability, caching and monitoring
+
+- **Health probe.** `GET /healthz/` returns `{"status": "ok", "checks": {"database": "ok", "cache": "ok"}}`
+  with status 200, or 503 with the failing check named. It runs one `SELECT 1` and one cache round-trip,
+  needs no login and never calls the email relay or AI provider, so a third-party outage does not pull the
+  site out of the load balancer. Point the platform health check and your uptime monitor at it.
+- **Shared cache.** Set `REDIS_URL` (e.g. `redis://127.0.0.1:6379/1`) so every gunicorn worker shares one
+  cache; without it each worker keeps its own LocMem copy. `SiteSettings` (read on every page) is cached
+  for `SITE_CACHE_SECONDS` (default 300) and invalidated on save/delete, so branding changes appear at once.
+  The test runner clears every cache before each test, because Django rolls the database back between
+  tests but the cache would otherwise leak state from one test into the next.
+- **CDN.** Set `CDN_URL=https://cdn.example.com` to serve `STATIC_URL` and `MEDIA_URL` from a CDN or a
+  cookie-less domain; leave it empty for same-origin. Add long `Cache-Control` lifetimes for `/static/` at
+  the CDN/proxy; Django does not serve static files in production.
+- **Error tracking.** Set `SENTRY_DSN` to send unhandled exceptions to Sentry, GlitchTip or a self-hosted
+  compatible server (`SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `SENTRY_TRACES_SAMPLE_RATE`). It is opt-in and
+  sends no request bodies and no PII, so passwords and reset links cannot appear in an issue.
+- **Request transactions.** `DB_ATOMIC_REQUESTS=True` (default) makes each request one transaction, so a
+  booking plus its notification plus its audit entry cannot half-save. Turn it off only for a view that
+  must stream while holding a transaction open.
+- **AI resilience.** Chat requests are retried once on a timeout or 5xx (not on 4xx), and after
+  `CHATBOT_AI_FAILURE_THRESHOLD` consecutive failures (3) the AI path is skipped for
+  `CHATBOT_AI_COOLDOWN_SECONDS` (120): visitors get the built-in answers instead of waiting on a dead provider.
+  The counter is stored in the shared cache, so one broken worker opens the circuit for all of them.
+- **Reproducible installs.** `requirements.txt` carries supported ranges; `requirements.lock` pins the exact
+  versions currently tested. `pip install -r requirements.lock` on the server, `requirements.txt` for local work.
+- **Accessibility.** Pages ship a language attribute, a skip link, labelled form controls, alt text and a
+  real button with `aria-expanded`/`aria-controls` for the mobile menu; tests assert these on every public
+  page. These are static invariants only — before launch run Lighthouse and axe (or `npx @axe-core/cli`) on
+  the live domain and tab through sign-up, booking and checkout-equivalent forms with a keyboard.
+
 ### Database (PostgreSQL)
 
 SQLite is fine for local development, but it serialises writes and cannot back concurrent gunicorn
@@ -192,10 +229,12 @@ then allows it with the trade-off acknowledged in `.env.example`.
 ## 6. Tests
 
 ```bash
-python manage.py test      # 141 tests: booking flow, role isolation, security headers, audit chain,
+python manage.py test      # 155 tests: booking flow, role isolation, security headers, audit chain,
                            # uploads, admin, sign-in lockout, password reset, email verification,
                            # TOTP 2FA and recovery codes, unique email, consent history, data export,
                            # two-step account deletion, production settings guard, demo-seed rules,
-                           # retention jobs, and the registration -> email -> verify and
-                           # reset -> email -> new password flows
+                           # retention jobs, the health probe, cache invalidation, dashboard
+                           # query budgets, AI retry/circuit breaker, accessibility invariants,
+                           # and the registration -> email -> verify and reset -> email ->
+                           # new password flows
 ```

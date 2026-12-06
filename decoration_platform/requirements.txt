@@ -5,3 +5,9 @@ dj-database-url>=2.2,<3
 psycopg[binary]>=3.1,<4
 argon2-cffi>=23.1
 pyotp>=2.9,<3
+# Shared cache (Redis) for multi-worker deployments; LocMem when unset.
+redis>=5,<9
+# Optional: only initialised when SENTRY_DSN is set.
+sentry-sdk>=3,<4
+# Production WSGI server (gunicorn workers behind the reverse proxy).
+gunicorn>=23,<24
