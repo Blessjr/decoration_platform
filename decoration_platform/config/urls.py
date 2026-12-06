@@ -14,6 +14,7 @@ sitemaps = {
 
 urlpatterns = [
     path("healthz/", views.healthz, name="healthz"),
+    path("csp-report/", views.csp_report, name="csp_report"),
     path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="sitemap"),
     path("django-admin/", admin.site.urls),          # raw Django database admin (superusers only)
     path("accounts/", include("accounts.urls")),

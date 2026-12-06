@@ -34,6 +34,9 @@ fails loudly if any of these are missing or left at a development default:
 | `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | SMTP relay credentials. |
 | `REDIS_URL` | Optional; falls back to a per-process cache without it. |
 | `SENTRY_DSN` | Optional; Sentry is only initialised when set. |
+| `ADMINS` | Recommended; comma-separated inboxes for 500-error emails. |
+| `LOG_LEVEL` | Optional; defaults to `INFO`. |
+| `CSP_REPORT_URI` | Optional; defaults to `/csp-report/`, empty disables CSP reporting. |
 | `CDN_URL` | Optional; serves static/media from a CDN when set. |
 
 ## 3. Database
@@ -97,7 +100,12 @@ The audit flagged demo data as a launch blocker (C-2):
 - Set `SENTRY_DSN` to capture unhandled exceptions.
 - Watch `/healthz/` from your uptime monitor.
 - Django's `LOGGING` settings route to stdout; the platform's log collector
-  picks it up.
+  picks it up. HTTP 500s are additionally emailed to `ADMINS` (comma-separated
+  `Name <email>` entries) once `DEBUG=False`; `LOG_LEVEL` controls verbosity.
+- Browser CSP violations POST to `/csp-report/` and are logged under the `csp`
+  logger — a warning there means a policy change or third-party script is
+  silently blocked. Reports are size-capped and rate-limited per IP
+  (`CSP_REPORT_URI` disables reporting when set empty).
 
 ## 9. Backups
 

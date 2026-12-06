@@ -26,7 +26,7 @@ def env_list(name, default=""):
 
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-this-secret-key-please")
 DEBUG = os.getenv("DEBUG", "True").lower() == "true"
-ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "127.0.0.1,localhost,testserver")
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "127.0.0.1,localhost")
 
 # ---- Hosting platforms (Vercel / Render / Railway / Fly / AWS) ----------
 # Only trust X-Forwarded-Proto when a reverse proxy is actually in front of
@@ -280,6 +280,58 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@decoration.local"
 # Used for messages addressed to administrators (error reports, contact form).
 SERVER_EMAIL = os.getenv("SERVER_EMAIL", DEFAULT_FROM_EMAIL)
 
+# ---- Logging / admin alerts ----------------------------------------------
+# ADMINS receives Django's error emails (500s). Entries are comma-separated,
+# either "Name <email@example.com>" or a bare address.
+def env_admins(raw):
+    admins = []
+    for entry in raw.split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        name, sep, email = entry.partition("<")
+        if sep and email.endswith(">"):
+            admins.append((name.strip() or "Admin", email[:-1].strip()))
+        else:
+            admins.append(("Admin", entry))
+    return admins
+
+
+ADMINS = env_admins(os.getenv("ADMINS", ""))
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+
+# Everything goes to stdout so the platform's log collector picks it up;
+# django.request additionally mails ADMINS on ERROR once DEBUG is off.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
+    },
+    "formatters": {
+        "standard": {"format": "{asctime} [{levelname}] {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "standard"},
+        "mail_admins": {
+            "class": "django.utils.log.AdminEmailHandler",
+            "level": "ERROR",
+            "filters": ["require_debug_false"],
+        },
+    },
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        "django.request": {
+            "handlers": ["console", "mail_admins"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+        "django.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "csp": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+}
+
 # ---- Chatbot / AI ---------------------------------------------------------
 # Leave keys empty to use the built-in FAQ/service answering engine.
 # If a key is set, the chatbot asks the AI provider on the SERVER (keys are never sent to the browser).
@@ -315,6 +367,9 @@ POLICY_VERSION = os.getenv("POLICY_VERSION", "2026-12-05")
 # Set CSP_ENABLED=False only as a temporary rollback; the policy is strict
 # (no external scripts, no inline scripts) and is enforced by middleware.
 CSP_ENABLED = os.getenv("CSP_ENABLED", "True").lower() == "true"
+# Browser CSP violations are POSTed here (empty disables reporting) so a
+# silently-breaking policy shows up in the logs instead of going unnoticed.
+CSP_REPORT_URI = os.getenv("CSP_REPORT_URI", "/csp-report/").strip()
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"

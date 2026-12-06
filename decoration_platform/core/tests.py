@@ -623,3 +623,92 @@ class AccessibilityTests(TestCase):
                 continue
             self.assertIn(f'for="{field_id}"', html, f"no label for #{field_id}")
         self.assertIn('aria-controls="site-nav"', html)  # mobile nav is a real button with state
+
+
+class CspReportingTests(TestCase):
+    def test_responses_advertise_the_report_endpoint(self):
+        response = self.client.get(reverse("core:home"))
+        csp = response.headers["Content-Security-Policy"]
+        self.assertIn("report-uri /csp-report/", csp)
+        self.assertIn("report-to csp-endpoint", csp)
+        self.assertIn("/csp-report/", response.headers["Reporting-Endpoints"])
+        self.assertIn("csp-endpoint", response.headers["Report-To"])
+
+    @override_settings(CSP_REPORT_URI="")
+    def test_reporting_can_be_switched_off(self):
+        response = self.client.get(reverse("core:home"))
+        csp = response.headers["Content-Security-Policy"]
+        self.assertNotIn("report-uri", csp)
+        self.assertNotIn("Reporting-Endpoints", response.headers)
+
+    def test_valid_report_is_accepted_and_logged(self):
+        payload = {
+            "csp-report": {
+                "blocked-uri": "https://evil.example/x.js",
+                "violated-directive": "script-src",
+            }
+        }
+        with self.assertLogs("csp", level="WARNING") as logs:
+            response = self.client.post(
+                reverse("csp_report"), payload, content_type="application/json"
+            )
+        self.assertEqual(response.status_code, 204)
+        self.assertTrue(any("script-src" in line for line in logs.output))
+
+    def test_malformed_report_is_rejected(self):
+        response = self.client.post(
+            reverse("csp_report"), b"{not json", content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_non_object_report_is_rejected(self):
+        response = self.client.post(
+            reverse("csp_report"), b'["list"]', content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_oversized_report_is_rejected(self):
+        big = b'{"csp-report": {"blocked-uri": "' + b"a" * (32 * 1024) + b'"} }'
+        response = self.client.post(
+            reverse("csp_report"), big, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 413)
+
+    def test_get_is_not_allowed(self):
+        response = self.client.get(reverse("csp_report"))
+        self.assertEqual(response.status_code, 405)
+
+    def test_reports_are_rate_limited_per_ip(self):
+        payload = {"csp-report": {"violated-directive": "img-src"}}
+        statuses = [
+            self.client.post(
+                reverse("csp_report"), payload, content_type="application/json"
+            ).status_code
+            for _ in range(31)
+        ]
+        self.assertEqual(statuses[:30], [204] * 30)
+        self.assertEqual(statuses[30], 429)
+
+
+class AdminLoggingConfigTests(SimpleTestCase):
+    """M-8: ADMINS + LOGGING so 500s reach an inbox, not just stdout."""
+
+    def test_env_admins_parses_names_and_bare_addresses(self):
+        from config.settings import env_admins
+
+        self.assertEqual(env_admins(""), [])
+        self.assertEqual(env_admins("a@example.com"), [("Admin", "a@example.com")])
+        self.assertEqual(
+            env_admins("Ops <ops@example.com>, b@example.com"),
+            [("Ops", "ops@example.com"), ("Admin", "b@example.com")],
+        )
+
+    def test_request_errors_are_mailed_to_admins_when_debug_is_off(self):
+        from django.conf import settings
+
+        handlers = settings.LOGGING["loggers"]["django.request"]["handlers"]
+        self.assertIn("mail_admins", handlers)
+        self.assertIn("console", handlers)
+        mail_handler = settings.LOGGING["handlers"]["mail_admins"]
+        self.assertEqual(mail_handler["class"], "django.utils.log.AdminEmailHandler")
+        self.assertEqual(mail_handler["filters"], ["require_debug_false"])
