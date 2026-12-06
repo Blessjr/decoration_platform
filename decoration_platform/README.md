@@ -229,12 +229,13 @@ then allows it with the trade-off acknowledged in `.env.example`.
 ## 6. Tests
 
 ```bash
-python manage.py test      # 155 tests: booking flow, role isolation, security headers, audit chain,
+python manage.py test      # 165 tests: booking flow, role isolation, security headers, audit chain,
                            # uploads, admin, sign-in lockout, password reset, email verification,
                            # TOTP 2FA and recovery codes, unique email, consent history, data export,
                            # two-step account deletion, production settings guard, demo-seed rules,
                            # retention jobs, the health probe, cache invalidation, dashboard
                            # query budgets, AI retry/circuit breaker, accessibility invariants,
-                           # and the registration -> email -> verify and reset -> email ->
+                           # CSP violation reporting, admin error logging, and the
+                           # registration -> email -> verify and reset -> email ->
                            # new password flows
 ```

@@ -248,6 +248,16 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = ASSET_BASE + "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Content-hashed static filenames (collectstatic rewrites references), so the
+# proxy/CDN can cache /static/ for a year. Tests set DEBUG=False, so the
+# manifest must exist — CI runs collectstatic before the suite.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
+    },
+}
+
 TEST_RUNNER = "config.test_runner.CacheIsolatedTestRunner"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

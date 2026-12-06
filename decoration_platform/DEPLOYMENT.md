@@ -58,6 +58,71 @@ gunicorn config.wsgi:application --workers 3 --bind 127.0.0.1:8000
 Point the reverse proxy at the gunicorn socket and terminate TLS there. Keep
 `DEBUG=False` and never expose gunicorn directly to the internet.
 
+The proxy must serve `/static/` and `/media/` itself (Django never should) and
+forward everything else. Static filenames are content-hashed by
+`ManifestStaticFilesStorage`, so they can be cached hard; uploaded media is
+not hashed, so keep its cache short. Both need `X-Content-Type-Options:
+nosniff` — Django's security middleware only runs on proxied app responses,
+not on files the proxy serves directly.
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name example.com;
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+
+    client_max_body_size 120m;   # >= MAX_VIDEO_UPLOAD_MB with slack
+
+    location /static/ {
+        alias /srv/decoration/staticfiles/;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    location /media/ {
+        alias /srv/decoration/media/;
+        add_header X-Content-Type-Options nosniff always;
+        # Not content-hashed: a re-upload under the same name must show up.
+        add_header Cache-Control "public, max-age=86400" always;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;   # SECURE_PROXY_SSL_HEADER
+        proxy_read_timeout 60s;                       # AI chat calls are slow
+    }
+}
+```
+
+Equivalent Caddy (automatic TLS):
+
+```
+example.com {
+    encode gzip
+    handle_path /static/* {
+        root * /srv/decoration/staticfiles
+        header X-Content-Type-Options nosniff
+        header Cache-Control "public, max-age=31536000, immutable"
+        file_server
+    }
+    handle_path /media/* {
+        root * /srv/decoration/media
+        header X-Content-Type-Options nosniff
+        header Cache-Control "public, max-age=86400"
+        file_server
+    }
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+Set `CDN_URL` instead if a CDN fronts assets: `collectstatic` output must be
+synced to the bucket and the buckets' cache rules should mirror the above.
+After every deploy that changes assets, `collectstatic` runs as part of §3 —
+hashed names make old and new URLs coexist, so no proxy purge is needed.
+
 ## 5. Verify before switching traffic
 
 ```bash
