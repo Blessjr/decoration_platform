@@ -99,7 +99,46 @@ The audit flagged demo data as a launch blocker (C-2):
 - Django's `LOGGING` settings route to stdout; the platform's log collector
   picks it up.
 
-## 9. Incident checklist
+## 9. Backups
+
+- Enable nightly `pg_dump` (or the platform's automated backups) with at least
+  30 days of retention, stored outside the app's host.
+- Also back up the `media/` directory (or the object-storage bucket) — it is
+  not in the database.
+- **Restore drill (do this once before launch and after any backup-policy
+  change):**
+
+  ```bash
+  pg_restore --clean --if-exists -d $DATABASE_URL backup.dump
+  python manage.py migrate
+  python manage.py verify_audit_log   # chain must still verify after restore
+  ```
+
+  Record the date and result. A backup that has never been restored is not a
+  backup.
+
+## 10. Rollback
+
+1. Keep the previous release's image/tag or git SHA; deployments should be
+   immutable (image) or a `git revert` of the merge commit.
+2. If a migration has already run, do not blindly roll back the code over a
+   newer schema. Prefer a forward fix; if a reverse migration exists and is
+   safe, run it explicitly before deploying the old code.
+3. Verify `/healthz/` returns 200 after the rollback.
+
+## 11. Secret and key rotation
+
+- `SECRET_KEY`: rotating it invalidates all sessions and signed values
+  (password-reset links, deletion tokens). Do it during a low-traffic window
+  and tell users they will be signed out.
+- SMTP password and `SENTRY_DSN`: rotate in the relay/Sentry console, update
+  `.env`, restart gunicorn.
+- Database credentials: rotate in PostgreSQL, update `DATABASE_URL`, restart.
+- Admin/recovery codes: regenerating a staff member's 2FA recovery codes
+  invalidates the old set (see README §5).
+- After rotation, re-run `send_test_email` and one password-reset round trip.
+
+## 12. Incident checklist
 
 1. `/healthz/` returns 503 → check database and Redis connectivity first.
 2. Emails not arriving → `python manage.py send_test_email --to ops@example.com`
