@@ -1590,9 +1590,9 @@ body[data-portal="admin"] .topbar { background: #f8fafc; border-color: #e2e8f0; 
 
 /* Password show/hide toggle */
 .password-wrap { position: relative; display: block; }
-.password-wrap input { padding-right: 2.9rem; }
+.password-wrap input { padding-left: 2.9rem; }
 .password-toggle {
-  position: absolute; top: 50%; right: .4rem; transform: translateY(-50%);
+  position: absolute; top: 50%; left: .4rem; transform: translateY(-50%);
   display: inline-flex; align-items: center; justify-content: center;
   width: 38px; height: 38px; padding: 0; margin: 0;
   background: transparent; border: 0; border-radius: 8px; cursor: pointer; color: var(--muted-strong);
@@ -1607,8 +1607,8 @@ body[data-portal="admin"] .topbar { background: #f8fafc; border-color: #e2e8f0; 
 .otp-input { font-family:var(--mono); font-size:1.25rem; letter-spacing:.4em; text-align:center; }
 
 /* Eye on the left, single icon; no-line -> slashed-line when shown */
-.password-wrap--left .password-toggle { right: auto; left: .4rem; }
-.password-wrap--left input { padding-left: 2.9rem; padding-right: .85rem; }
+.password-wrap--left .password-toggle { left: .4rem; }
+.password-wrap--left input { padding-left: 2.9rem; }
 .eye-slash[hidden] { display: none; }
 
 /* Professional auth pages */
