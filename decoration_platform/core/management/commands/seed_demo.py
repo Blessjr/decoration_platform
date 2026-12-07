@@ -17,7 +17,7 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 from django.utils.crypto import get_random_string
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
 from accounts.models import User
 from bookings.models import Booking, Review
@@ -29,28 +29,68 @@ PALETTES = [("#f6d5c8", "#c2703d"), ("#dfe8d6", "#5c7f4c"), ("#e3d9f0", "#6b4fa0
             ("#d4e6f1", "#2e6c99"), ("#f3d3dd", "#b0476a")]
 
 
-def make_image(title, seed, size=(900, 700)):
-    """Generate a soft gradient placeholder picture (replace with real photos from the owner dashboard)."""
+def make_image(title, seed, size=(1200, 900)):
+    """Generate a soft, text-free gradient placeholder (replace with real photos from the owner dashboard).
+
+    The picture is atmosphere only: a duotone wash, blurred light blooms and a
+    gentle vignette. Titles live in the surrounding markup, never in the image.
+    """
     rnd = random.Random(seed)
     top, bottom = PALETTES[seed % len(PALETTES)]
-    img = Image.new("RGB", size, top)
-    d = ImageDraw.Draw(img)
-    c2 = tuple(int(bottom[i:i + 2], 16) for i in (1, 3, 5))
+    w, h = size
     c1 = tuple(int(top[i:i + 2], 16) for i in (1, 3, 5))
-    for y in range(size[1]):
-        t = y / size[1]
-        d.line([(0, y), (size[0], y)], fill=tuple(int(c1[k] * (1 - t) + c2[k] * t) for k in range(3)))
-    for _ in range(14):  # balloons / bokeh
-        r = rnd.randint(30, 110)
-        x, y = rnd.randint(0, size[0]), rnd.randint(0, size[1])
-        d.ellipse([x - r, y - r, x + r, y + r], outline=(255, 255, 255), width=3)
-    try:
-        font = ImageFont.load_default(size=44)
-    except TypeError:
-        font = ImageFont.load_default()
-    d.text((40, size[1] - 90), title, fill=(255, 255, 255), font=font)
+    c2 = tuple(int(bottom[i:i + 2], 16) for i in (1, 3, 5))
+
+    # Diagonal duotone wash.
+    img = Image.new("RGB", size)
+    d = ImageDraw.Draw(img)
+    for y in range(h):
+        t = y / max(h - 1, 1)
+        d.line([(0, y), (w, y)], fill=tuple(int(c1[k] * (1 - t) + c2[k] * t) for k in range(3)))
+
+    # Blurred light blooms give the image depth without drawing shapes over content.
+    bloom = Image.new("RGBA", size, (0, 0, 0, 0))
+    bd = ImageDraw.Draw(bloom)
+    for _ in range(9):
+        r = rnd.randint(int(w * .10), int(w * .28))
+        x, y = rnd.randint(-r // 2, w), rnd.randint(-r // 2, h)
+        bd.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, rnd.randint(16, 38)))
+    bloom = bloom.filter(ImageFilter.GaussianBlur(int(w * .045)))
+    img = Image.alpha_composite(img.convert("RGBA"), bloom)
+
+    # A handful of thin concentric rings read as abstract decor, never as text.
+    rings = Image.new("RGBA", size, (0, 0, 0, 0))
+    rd = ImageDraw.Draw(rings)
+    cx, cy = rnd.randint(int(w * .22), int(w * .78)), rnd.randint(int(h * .18), int(h * .62))
+    for i in range(rnd.randint(3, 5)):
+        r = int(w * rnd.uniform(.10, .30))
+        ox, oy = rnd.randint(-int(w * .18), int(w * .18)), rnd.randint(-int(h * .14), int(h * .14))
+        rd.ellipse(
+            [cx + ox - r, cy + oy - r, cx + ox + r, cy + oy + r],
+            outline=(255, 255, 255, rnd.randint(42, 96)),
+            width=max(2, int(w * rnd.uniform(.0016, .0042))),
+        )
+    r = int(w * rnd.uniform(.16, .24))
+    rd.ellipse([w * .70 - r, h * .30 - r, w * .70 + r, h * .30 + r], fill=(255, 255, 255, 14))
+    rings = rings.filter(ImageFilter.GaussianBlur(1.6))
+    img = Image.alpha_composite(img, rings)
+
+    # One soft diagonal highlight.
+    sweep = Image.new("RGBA", size, (0, 0, 0, 0))
+    ImageDraw.Draw(sweep).polygon(
+        [(w * .58, 0), (w * .80, 0), (w * .30, h), (w * .06, h)],
+        fill=(255, 255, 255, 20),
+    )
+    img = Image.alpha_composite(img, sweep.filter(ImageFilter.GaussianBlur(int(w * .06))))
+
+    # Vignette keeps the edges quiet under overlaid captions.
+    mask = Image.new("L", size, 0)
+    ImageDraw.Draw(mask).ellipse([-w * .18, -h * .28, w * 1.18, h * 1.28], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(int(w * .12)))
+    img = Image.composite(img, Image.alpha_composite(img, Image.new("RGBA", size, (22, 18, 14, 74))), mask)
+
     buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=82)
+    img.convert("RGB").save(buf, "JPEG", quality=84)
     return ContentFile(buf.getvalue())
 
 

@@ -165,6 +165,8 @@ services, prices, booking steps, contact and reviews, with buttons linking to th
   only when every subdomain is HTTPS-only (this also clears deploy-check W005/W021).
 - The strict CSP is on by default. `CSP_ENABLED=False` is an emergency rollback only; if a new feature needs
   another origin, add it explicitly to the policy in `core/middleware.py` rather than switching CSP off.
+  Browser violations are POSTed to `/csp-report/` and logged under the `csp` logger — watch for warnings
+  there after a deploy; `CSP_REPORT_URI=""` turns reporting off.
 - Large videos: prefer YouTube links; raise `MAX_VIDEO_UPLOAD_MB` only with proper server limits, and set
   the same body-size cap in nginx (`client_max_body_size`) so oversized uploads never reach Django.
 - Uploaded media under `/media/` is publicly readable by URL. Use private object storage with signed URLs

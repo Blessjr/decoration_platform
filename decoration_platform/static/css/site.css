@@ -234,6 +234,10 @@ code, kbd, samp { font-family: var(--mono); font-size: .9em; }
   width: min(var(--container), 100% - 2 * var(--gutter));
   margin-inline: auto;
 }
+
+/* Public pages push the footer down even when a page has little content. */
+body[data-portal="public"] { display: flex; flex-direction: column; }
+body[data-portal="public"] > #main { flex: 1 0 auto; }
 .page { padding-block: clamp(2rem, 4.5vw, 3.6rem); }
 .page > .page-title:first-child { margin-top: 0; }
 .section { padding-top: clamp(2.75rem, 6vw, 4.5rem); }
@@ -672,8 +676,40 @@ input[type=file]::file-selector-button {
   box-shadow: var(--glass-rim);
 }
 .media.noimg { background: var(--card); padding: 1rem; color: var(--ink); }
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: clamp(.85rem, 1.5vw, 1.2rem);
+  align-items: start;
+}
+.media-grid .media { margin-bottom: 0; }
+.media--cover { background: var(--surface-muted); box-shadow: var(--shadow-md); }
+.media--cover img { aspect-ratio: 4 / 3; object-fit: cover; }
+.media-placeholder {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(145deg, var(--brand-soft), #eef1f4);
+  color: var(--brand-ink);
+  font-size: 2.5rem;
+}
+
+/* Detail price + meta line */
+.svc-price {
+  font-size: clamp(1.25rem, 1.1rem + .7vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.svc-price--sm { font-size: 1.05rem; }
+.detail-grid { align-items: start; }
+.detail-title { font-size: clamp(1.85rem, 1.4rem + 1.6vw, 2.4rem); }
+.detail-note { display: flex; align-items: center; gap: .4rem; }
+.detail-note .icon { color: var(--brand-ink); }
 
 /* Reviews */
+.grid > .review-card { max-width: 760px; }
 .review-card {
   display: flex;
   flex-direction: column;
@@ -1269,7 +1305,10 @@ details[open] > summary { margin-bottom: .5rem; }
 .list-row:hover strong { color: var(--brand-ink); }
 .list-row .grow { flex: 1; min-width: 0; }
 .list-row .grow strong { display: block; font-weight: 600; transition: color var(--motion-fast) var(--ease); }
+.list-row .grow strong,
+.list-row .grow .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row .grow .small { display: block; margin-top: .1rem; color: var(--muted); }
+.list-row .badge { flex: none; }
 .list-row .btn { flex: none; }
 
 .bcard {
@@ -1301,6 +1340,19 @@ details[open] > summary { margin-bottom: .5rem; }
 .bcard .v { margin: 0; color: var(--ink); font-size: .9rem; font-weight: 550; overflow-wrap: anywhere; }
 .bcard .foot { display: flex; gap: .5rem; flex-wrap: wrap; padding: 0 1.1rem 1.1rem; }
 .bcard .foot > * { flex: 1 1 auto; }
+
+/* Compact figure row used for content counters */
+.mini-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+.mini-stats__num {
+  display: block;
+  font-size: clamp(1.35rem, 2.2vw, 1.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.mini-stats__lbl { display: block; margin-top: .2rem; color: var(--muted); font-size: .78rem; line-height: 1.35; }
 
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; margin: 0; }
 .detail-grid > div { min-width: 0; }
@@ -1500,6 +1552,7 @@ details[open] > summary { margin-bottom: .5rem; }
 }
 
 @media (max-width: 720px) {
+  .mini-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
   .topbar { flex-wrap: wrap; gap: .5rem; }
   .topbar-tools { width: 100%; justify-content: space-between; order: 3; padding-top: .15rem; }
   .topbar-tools .btn { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
