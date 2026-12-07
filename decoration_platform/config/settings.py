@@ -243,10 +243,15 @@ CURRENCY_NAME = os.getenv("CURRENCY_NAME", "US dollars")
 CDN_URL = os.getenv("CDN_URL", "").strip().rstrip("/")
 ASSET_BASE = f"{CDN_URL}/" if CDN_URL else ""
 STATIC_URL = ASSET_BASE + "static/"
-STATICFILES_DIRS = [BASE_DIR / "static"]
+# Seeded/crawled demo imagery lives in assets/media and ships through
+# collectstatic; production overrides MEDIA_URL=/static/media/ so FileField
+# URLs resolve on the Vercel CDN (runtime uploads are read-only there).
+STATICFILES_DIRS = [BASE_DIR / "static"] + (
+    [BASE_DIR / "assets"] if (BASE_DIR / "assets").is_dir() else []
+)
 STATIC_ROOT = BASE_DIR / "staticfiles"
-MEDIA_URL = ASSET_BASE + "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = os.getenv("MEDIA_URL", ASSET_BASE + "media/")
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "assets" / "media"))
 
 # Content-hashed static filenames (collectstatic rewrites references), so the
 # proxy/CDN can cache /static/ for a year. Tests set DEBUG=False, so the

@@ -712,3 +712,17 @@ class AdminLoggingConfigTests(SimpleTestCase):
         mail_handler = settings.LOGGING["handlers"]["mail_admins"]
         self.assertEqual(mail_handler["class"], "django.utils.log.AdminEmailHandler")
         self.assertEqual(mail_handler["filters"], ["require_debug_false"])
+
+
+class SeedAssetSettingsTests(SimpleTestCase):
+    """Real seed imagery lives in assets/media and ships through collectstatic."""
+
+    def test_assets_dir_is_part_of_staticfiles_dirs(self):
+        from django.conf import settings
+
+        self.assertIn(settings.BASE_DIR / "assets", settings.STATICFILES_DIRS)
+
+    def test_media_root_defaults_to_assets_media(self):
+        from django.conf import settings
+
+        self.assertEqual(settings.MEDIA_ROOT, settings.BASE_DIR / "assets" / "media")
