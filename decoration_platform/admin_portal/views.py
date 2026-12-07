@@ -1,4 +1,4 @@
-from datetime import timedelta
+﻿from datetime import timedelta
 
 from django.contrib import messages
 from django.db.models import Count, Q
@@ -185,3 +185,21 @@ def audit_log(request):
     return render(request, "admin_portal/audit_log.html", {
         "entries": page, "action": action, "actions": actions,
         "querystring_prefix": querystring_prefix, "active": "audit"})
+
+
+@admin_only
+@require_POST
+def user_delete(request, pk):
+    """Permanently delete a user account. Cannot delete self; only superusers can delete admins."""
+    target = get_object_or_404(User, pk=pk)
+    ok, why = _can_modify(request.user, target)
+    if not ok:
+        messages.error(request, why)
+        return redirect("admin_portal:user_list")
+    username = target.username
+    role = target.get_role_display()
+    target.delete()
+    messages.success(request, f"Account '{username}' has been permanently deleted.")
+    audit(request.user, "user.delete", f"Deleted account {username} ({role})",
+          target_type="User", target_id=str(pk), request=request, metadata={"role": role})
+    return redirect("admin_portal:user_list")

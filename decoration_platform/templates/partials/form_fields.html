@@ -1,11 +1,12 @@
-{% comment %}
+﻿{% comment %}
   Renders every field of a Django form with the portal's markup (WCAG 2.2 AA).
 
   Usage:  {% include "partials/form_fields.html" with form=form %}
 
   Handles non-field errors, hidden fields, checkboxes (label wraps input),
-  help text, per-field errors, aria-invalid / aria-describedby wiring, and a
-  required marker. A field named "rating" gets the star-pill styling.
+  help text, per-field errors, aria-invalid / aria-describedby wiring, a
+  required marker, and a single show/hide "eye" toggle for password fields.
+  A field named "rating" gets the star-pill styling.
 {% endcomment %}
 {% load core_extras %}
 
@@ -34,7 +35,21 @@
               {{ field.label }}{% if field.field.required %}<span class="req" aria-hidden="true"> *</span>{% endif %}
             </label>
           {% endif %}
-          {{ field|render_field }}
+          {% if input_type == 'password' %}
+            <div class="password-wrap password-wrap--left">
+              <button type="button" class="password-toggle" data-password-toggle
+                      aria-label="Show password" aria-pressed="false" aria-controls="{{ field.id_for_label }}">
+                <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                  <line class="eye-slash" x1="1" y1="1" x2="23" y2="23" hidden/>
+                </svg>
+              </button>
+              {{ field|render_field }}
+            </div>
+          {% else %}
+            {{ field|render_field }}
+          {% endif %}
         {% endif %}
 
         {% if field.help_text %}

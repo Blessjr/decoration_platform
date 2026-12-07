@@ -1,4 +1,4 @@
-/* Site JS: accessible mobile nav + dashboard sidebar toggles, destructive-action confirm,
+﻿/* Site JS: accessible mobile nav + dashboard sidebar toggles, destructive-action confirm,
    sticky-chrome state and reduced-motion-safe scroll reveals.
    - aria-expanded kept in sync
    - Escape closes open menus and returns focus
@@ -112,6 +112,25 @@
     }
 
     /* ---- Destructive-action confirmation ---- */
+    
+
+  /* ---- Password show/hide toggle ---- */
+  document.querySelectorAll("[data-password-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var id = btn.getAttribute("aria-controls");
+      var input = id ? document.getElementById(id) : null;
+      if (!input) input = btn.parentElement.querySelector("input");
+      if (!input) return;
+      var showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      var nowShowing = input.type === "text";
+      btn.setAttribute("aria-pressed", nowShowing ? "true" : "false");
+      btn.setAttribute("aria-label", nowShowing ? "Hide password" : "Show password");
+      var slash = btn.querySelector(".eye-slash");
+      if (slash) slash.hidden = !nowShowing;
+      input.focus();
+    });
+  });
     document.querySelectorAll("[data-confirm]").forEach(function (el) {
       el.addEventListener("click", function (e) {
         if (!window.confirm(el.getAttribute("data-confirm"))) e.preventDefault();

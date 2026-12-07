@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.password_validation import validate_password
 from django.utils.safestring import mark_safe
 
 from core.images import optimize_image
@@ -38,7 +39,6 @@ class RegisterForm(UserCreationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # WCAG 2.2 1.3.5 + 1.3.6: help password managers + autofill.
         self.fields["password1"].widget.attrs["autocomplete"] = "new-password"
         self.fields["password2"].widget.attrs["autocomplete"] = "new-password"
         self.fields["username"].widget.attrs.setdefault("autocomplete", "username")
@@ -63,3 +63,44 @@ class ProfileForm(forms.ModelForm):
         if f and hasattr(f, "size") and f.size > 3 * 1024 * 1024:
             raise forms.ValidationError("Profile picture must be under 3 MB.")
         return optimize_image(f, max_dimension=800)
+
+
+class PasswordResetRequestForm(forms.Form):
+    email = forms.EmailField(
+        required=True,
+        label="Email address",
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "placeholder": "you@example.com"}),
+    )
+
+
+class PasswordResetVerifyForm(forms.Form):
+    code = forms.CharField(
+        required=True, min_length=6, max_length=6, label="Recovery code (OTP)",
+        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric",
+                                      "placeholder": "123456", "class": "otp-input"}),
+    )
+    new_password1 = forms.CharField(
+        required=True, label="New password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    new_password2 = forms.CharField(
+        required=True, label="Confirm new password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def clean_code(self):
+        return (self.cleaned_data.get("code") or "").strip()
+
+    def clean(self):
+        cleaned = super().clean()
+        p1 = cleaned.get("new_password1")
+        p2 = cleaned.get("new_password2")
+        if p1 and p2 and p1 != p2:
+            self.add_error("new_password2", "The two passwords don't match.")
+        if p1:
+            try:
+                validate_password(p1)
+            except Exception as e:  # noqa: BLE001 - surface validator messages
+                for msg in getattr(e, "messages", [str(e)]):
+                    self.add_error("new_password1", msg)
+        return cleaned

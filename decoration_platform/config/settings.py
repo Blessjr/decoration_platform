@@ -1,4 +1,4 @@
-"""
+﻿"""
 Django settings for the Decoration Platform.
 
 Development defaults work out of the box. For production, set the values in
@@ -183,15 +183,21 @@ MAX_VIDEO_UPLOAD_MB = int(os.getenv("MAX_VIDEO_UPLOAD_MB", "100"))
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # larger files stream to disk
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # non-file form data only
 
-# ---- Email (console by default so notifications are visible in the terminal)
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+# ---- Email --------------------------------------------------------------
+# Console backend prints mail in the terminal. When SMTP credentials are
+# provided (EMAIL_HOST + EMAIL_HOST_USER + EMAIL_HOST_PASSWORD), real email is
+# sent automatically unless EMAIL_BACKEND is set explicitly.
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() == "true"
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))  # never hang a request on SMTP
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@decoration.local")
+_smtp_configured = bool(EMAIL_HOST and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
+_default_email_backend = ("django.core.mail.backends.smtp.EmailBackend" if _smtp_configured else "django.core.mail.backends.console.EmailBackend")
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", _default_email_backend)
 
 # ---- Chatbot / AI ---------------------------------------------------------
 # Leave keys empty to use the built-in FAQ/service answering engine.

@@ -1,4 +1,4 @@
-from django.contrib.auth.models import AbstractUser
+﻿from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 from core.uploads import avatar_path
@@ -35,3 +35,25 @@ class User(AbstractUser):
     def dashboard_url_name(self):
         return {"ADMIN": "admin_portal:dashboard", "OWNER": "owner_portal:dashboard"}.get(
             self.effective_role, "client_portal:dashboard")
+
+
+class PasswordResetOTP(models.Model):
+    """One-time password (OTP) for email-based password recovery."""
+
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="password_reset_otps")
+    email = models.EmailField()
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveIntegerField(default=0)
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=["user", "used"], name="otp_user_used_idx")]
+
+    MAX_ATTEMPTS = 5
+
+    def is_expired(self):
+        from django.utils import timezone
+        return timezone.now() >= self.expires_at

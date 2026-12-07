@@ -1,22 +1,34 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}Log in{% endblock %}
+{% block robots %}noindex{% endblock %}
 {% block content %}
-<div class="container">
+<div class="container auth-page">
   <div class="auth-wrap signup-wrap">
     <div class="signup-card">
       <div class="signup-header">
-        <span class="signup-icon" aria-hidden="true">{% include "partials/icon.html" with icon="user" %}</span>
-        <h1>Welcome back</h1>
-        <p class="signup-subtitle">Log in to book services, follow your requests or manage the business.</p>
+        <span class="brand-mark-lg" aria-hidden="true">{% include "partials/icon.html" with icon="user" %}</span>
+        <p class="eyebrow">Welcome back</p>
+        <h1>Log in</h1>
+        <p class="signup-subtitle">Log in to book services, follow your requests, message us, and manage your account.</p>
       </div>
+
       <form method="post" class="signup-form">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
         {% include "partials/form_fields.html" with form=form %}
-        <button class="btn btn-brand btn-block signup-submit">Log in</button>
+
+        <div class="form-footer-row">
+          <a class="forgot-link" href="{% url 'accounts:password_reset' %}">Forgot password?</a>
+        </div>
+
+        <button type="submit" class="btn btn-brand btn-block signup-submit">Log in</button>
       </form>
-      <p class="signup-footer">New here? <a href="{% url 'accounts:register' %}">Create a client account</a></p>
+
+      <p class="signup-footer">
+        New here? <a href="{% url 'accounts:register' %}">Create a free client account</a>
+      </p>
     </div>
+    <p class="signup-trust">Your information is kept secure. <a href="{% url 'core:privacy' %}">Privacy Policy</a></p>
   </div>
 </div>
 {% endblock %}

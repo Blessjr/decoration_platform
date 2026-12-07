@@ -1587,3 +1587,40 @@ body[data-portal="admin"] .sidebar { background: #0f172a; }
 body[data-portal="admin"] .dash-content { background: #f8fafc; }
 body[data-portal="admin"] .card, body[data-portal="admin"] .stat { border-color: #e2e8f0; }
 body[data-portal="admin"] .topbar { background: #f8fafc; border-color: #e2e8f0; }
+
+/* Password show/hide toggle */
+.password-wrap { position: relative; display: block; }
+.password-wrap input { padding-right: 2.9rem; }
+.password-toggle {
+  position: absolute; top: 50%; right: .4rem; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; padding: 0; margin: 0;
+  background: transparent; border: 0; border-radius: 8px; cursor: pointer; color: var(--muted-strong);
+}
+.password-toggle:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.password-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.password-toggle svg { pointer-events: none; }
+
+/* Login footer + OTP */
+.form-footer-row { display:flex; justify-content:flex-end; margin:.2rem 0 .9rem; }
+.forgot-link { font-size:.88rem; font-weight:600; }
+.otp-input { font-family:var(--mono); font-size:1.25rem; letter-spacing:.4em; text-align:center; }
+
+/* Eye on the left, single icon; no-line -> slashed-line when shown */
+.password-wrap--left .password-toggle { right: auto; left: .4rem; }
+.password-wrap--left input { padding-left: 2.9rem; padding-right: .85rem; }
+.eye-slash[hidden] { display: none; }
+
+/* Professional auth pages */
+.auth-page { padding: clamp(1.5rem,5vw,3.5rem) 0; }
+.signup-card { background: var(--card); border:1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1.5rem,5vw,2.75rem); box-shadow: var(--shadow-lg); }
+.signup-header { text-align:center; margin-bottom:1.75rem; }
+.brand-mark-lg { display:grid; place-items:center; width:64px; height:64px; margin:0 auto 1rem; border-radius:18px; background: var(--brand-soft); color: var(--brand-dark); }
+.brand-mark-lg svg { width:30px; height:30px; }
+.signup-header .eyebrow { margin-bottom:.4rem; }
+.signup-form .form-field { margin-bottom:.9rem; }
+.signup-submit { min-height:52px; }
+.signup-trust { text-align:center; color:var(--muted); font-size:.82rem; margin-top:1.1rem; }
+.signup-trust a { color:var(--brand-dark); }
+.forgot-link { font-size:.88rem; font-weight:600; }
+.form-footer-row { display:flex; justify-content:flex-end; margin:.15rem 0 .9rem; }
