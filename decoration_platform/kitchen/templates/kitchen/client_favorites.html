@@ -1,0 +1,6 @@
+{% extends "kitchen/kitchen_client_base.html" %}
+{% block page_title %}Favorite kitchens{% endblock %}
+{% block content %}
+<div class="grid g3">{% for f in favorites %}{% include "kitchen/_kitchen_card.html" with kitchen=f.kitchen %}{% empty %}<div class="empty card col-full">No saved kitchens yet.</div>{% endfor %}</div>
+{% endblock %}
+{% block portal %}kitchen-client{% endblock %}

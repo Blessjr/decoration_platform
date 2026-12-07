@@ -1,0 +1,59 @@
+﻿{% extends "base.html" %}{% load core_extras %}
+{% block title %}Imma's Exortic Kitchen{% endblock %}
+{% block meta_description %}Imma's Exortic Kitchen — professional kitchen space rental, booking, management + exotic food services.{% endblock %}
+{% block content %}
+<section class="kitchen-hero">
+  <div class="container kitchen-hero__inner">
+    <p class="eyebrow">Professional Kitchen Space Platform</p>
+    <h1>Imma's Exortic Kitchen</h1>
+    <p class="lead">Rent commercial kitchens. Book professional cooks. Run a reliable kitchen-space + food-services business — all in one beautiful, accessible, responsive platform.</p>
+    <div class="row kitchen-hero__actions">
+      <a class="btn btn-brand btn-lg" href="{% url 'kitchen:list' %}">Browse kitchen spaces</a>
+      <a class="btn btn-ghost btn-lg" href="{% url 'kitchen:owner_kitchen_create' %}">List your kitchen</a>
+      {% if user.is_authenticated %}
+        <a class="btn btn-soft btn-lg" href="{% url 'kitchen:client_dashboard' %}">Go to my dashboard</a>
+      {% else %}
+        <a class="btn btn-soft btn-lg" href="{% url 'kitchen:kitchen_login' %}?next={% url 'kitchen:client_dashboard' %}">Log in with IJCREATIVE DESIGNS LLC</a>
+        <a class="btn btn-ghost btn-lg" href="{% url 'accounts:register' %}">Create a free account</a>
+      {% endif %}
+    </div>
+    <div class="kitchen-hero__roles">
+      <span class="badge">Kitchen owners + professional cooks</span>
+      <span class="badge">Clients + caterers + event organizers</span>
+      <span class="badge">Administrators + platform operations</span>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <section class="section" aria-labelledby="kitchen-services">
+    <div class="section-head"><div><p class="eyebrow">What's included</p><h2 id="kitchen-services">Kitchen rental + food services, simplified</h2></div><a href="{% url 'kitchen:list' %}">View all →</a></div>
+    <div class="grid g3">
+      <article class="card kitchen-feature"><h3>Find professional kitchens</h3><p>Search by location, category, price, capacity, equipment, facilities, ratings + availability. View photos, videos, details, policies + owner info.</p></article>
+      <article class="card kitchen-feature"><h3>Book smoothly</h3><p>Choose date + time, duration, users, activities + requirements. See cost + discounts. Track pending, confirmed, cancelled, completed + history. Conflicts are checked.</p></article>
+      <article class="card kitchen-feature"><h3>Manage your kitchen</h3><p>Add + publish kitchen spaces, photos/videos, equipment, stations, dimensions, amenities, hygiene + safety, pricing + schedules. Accept/decline, reschedule, cancel, check-in/out.</p></article>
+      <article class="card kitchen-feature"><h3>Professional cooking</h3><p>Professional kitchens for private chefs, catering, restaurants, cloud kitchens + food entrepreneurs. (Full cooking-service matching + menus are phased.)</p></article>
+      <article class="card kitchen-feature"><h3>Reviews + messaging</h3><p>Review cleanliness, equipment + professionalism. Owner replies + moderation. Chat with kitchen owners + admins. Notifications keep everyone informed.</p></article>
+      <article class="card kitchen-feature"><h3>Admin + analytics</h3><p>User + kitchen + booking + review oversight, verification + suspension, audit logs + reports. Financial tracking shown where recorded; live payments are not claimed.</p></article>
+    </div>
+  </section>
+
+  {% if kitchens %}
+  <section class="section" aria-labelledby="featured-kitchens">
+    <div class="section-head"><div><p class="eyebrow">Featured</p><h2 id="featured-kitchens">Kitchen spaces ready for your work</h2></div></div>
+    <div class="grid g3">
+      {% for k in kitchens %}{% include "kitchen/_kitchen_card.html" with kitchen=k %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="section kitchen-dashboards" aria-labelledby="dashboards-title">
+    <div class="section-head"><div><p class="eyebrow">Professional dashboards</p><h2 id="dashboards-title">One login. Three kitchen workspaces.</h2></div></div>
+    <div class="grid g3">
+      <article class="card kitchen-dash-card kitchen-dash-card--owner"><h3>Owner / Cook</h3><p>Dark green + warm gold. Kitchens, bookings, clients, revenue tracking, reviews, operations + settings.</p><a class="btn btn-brand btn-sm" href="{% url 'kitchen:owner_dashboard' %}">Owner dashboard</a></article>
+      <article class="card kitchen-dash-card kitchen-dash-card--client"><h3>Client</h3><p>Blue + light gray. Discovery, reservations, favorites, messages, payments summary, reviews + profile.</p><a class="btn btn-brand btn-sm" href="{% url 'kitchen:client_dashboard' %}">Client dashboard</a></article>
+      <article class="card kitchen-dash-card kitchen-dash-card--admin"><h3>Administrator</h3><p>Dark navy + purple. Users, kitchens, bookings, transactions, complaints, content + reports.</p><a class="btn btn-brand btn-sm" href="{% url 'kitchen:admin_dashboard' %}">Admin dashboard</a></article>
+    </div>
+  </section>
+</div>
+{% endblock %}

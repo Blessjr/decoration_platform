@@ -1,0 +1,12 @@
+﻿{% extends "dashboard_base.html" %}
+{% block portal %}kitchen-admin{% endblock %}
+{% block role_label %}Kitchen admin{% endblock %}
+{% block nav %}
+  <a href="{% url 'kitchen:admin_dashboard' %}" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">▦</span> Overview</a>
+  <a href="{% url 'admin_portal:user_list' %}"><span aria-hidden="true">👥</span> Users &amp; roles</a>
+  <a href="{% url 'kitchen:owner_kitchens' %}"><span aria-hidden="true">🍲</span> Kitchen listings</a>
+  <a href="{% url 'kitchen:owner_bookings' %}"><span aria-hidden="true">📅</span> All reservations</a>
+  <a href="{% url 'kitchen:owner_reviews' %}"><span aria-hidden="true">★</span> Reviews</a>
+  <a href="{% url 'admin_portal:audit_log' %}"><span aria-hidden="true">🛡</span> Audit log</a>
+  <a href="{% url 'admin_portal:dashboard' %}"><span aria-hidden="true">🏠</span> Platform admin</a>
+{% endblock %}

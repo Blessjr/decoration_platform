@@ -1,0 +1,12 @@
+{% extends "kitchen/kitchen_client_base.html" %}{% load core_extras %}
+{% block page_title %}{{ booking.reference }}{% endblock %}
+{% block content %}
+<div class="kitchen-booking-grid">
+  <section class="card"><h2>Booking information</h2><dl class="detail-grid"><div><dt>Reference</dt><dd>{{ booking.reference }}</dd></div><div><dt>Kitchen</dt><dd>{{ booking.kitchen.name }}</dd></div><div><dt>Status</dt><dd>{{ booking.get_status_display }}</dd></div><div><dt>Date</dt><dd>{{ booking.starts_at|date:"M d, Y" }}</dd></div><div><dt>Start</dt><dd>{{ booking.starts_at|time:"g:i A" }}</dd></div><div><dt>End</dt><dd>{{ booking.ends_at|time:"g:i A" }}</dd></div><div><dt>Duration</dt><dd>{{ booking.duration_hours|floatformat:1 }} hr</dd></div><div><dt>Users</dt><dd>{{ booking.num_users }}</dd></div><div><dt>Location</dt><dd>{{ booking.kitchen.location }}</dd></div></dl></section>
+  <section class="card"><h2>Requirements + notes</h2><p><strong>Activities:</strong> {{ booking.activities|default:"—" }}</p><p><strong>Special requirements:</strong> {{ booking.requirements|default:"—" }}</p><p><strong>Total rental cost:</strong> {{ booking.total_cost|money }}</p>{% if booking.discount_amount %}<p><strong>Discount:</strong> {{ booking.discount_amount|money }}</p>{% endif %}<p><strong>Security deposit listed:</strong> {{ booking.security_deposit|money }}</p></section>
+  <aside class="card"><h3>Kitchen</h3><p>{{ booking.kitchen.short_description }}</p><p>{{ booking.kitchen.owner.display_name }}</p><a class="btn btn-soft btn-block" href="{% url 'kitchen:detail' booking.kitchen.pk %}">View kitchen</a><a class="btn btn-ghost btn-block mt-sm" href="{% url 'messaging:start' %}">Contact owner</a></aside>
+</div>
+{% if booking.owner_response %}<section class="card mt-lg"><h3>Owner response</h3><p>{{ booking.owner_response|linebreaksbr }}</p></section>{% endif %}
+<section class="card mt-lg"><h3>Actions</h3><div class="row">{% if booking.is_open %}<form method="post" action="{% url 'kitchen:booking_cancel' booking.pk %}">{% csrf_token %}<button class="btn btn-danger btn-sm" data-confirm="Cancel this kitchen booking?">Cancel reservation</button></form>{% endif %}<a class="btn btn-ghost btn-sm" href="{% url 'kitchen:client_bookings' %}">Back</a></div><p class="small muted mt-sm">Download confirmation, extension requests, recurring reservations, payment checkout + refunds are not enabled in this build.</p></section>
+{% endblock %}
+{% block portal %}kitchen-client{% endblock %}

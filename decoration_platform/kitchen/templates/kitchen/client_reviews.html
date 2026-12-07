@@ -1,0 +1,6 @@
+{% extends "kitchen/kitchen_client_base.html" %}{% load core_extras %}
+{% block page_title %}My kitchen reviews{% endblock %}
+{% block content %}
+<div class="grid g2">{% for r in reviews %}<article class="review-card">{% stars r.rating %}<h3>{{ r.kitchen.name }}</h3><p>{{ r.comment|linebreaksbr }}</p>{% if r.owner_reply %}<div class="reply">{{ r.owner_reply }}</div>{% endif %}</article>{% empty %}<div class="empty card">No kitchen reviews yet.</div>{% endfor %}</div>
+{% endblock %}
+{% block portal %}kitchen-client{% endblock %}

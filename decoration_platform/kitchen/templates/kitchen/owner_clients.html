@@ -1,0 +1,6 @@
+{% extends "kitchen/kitchen_owner_base.html" %}
+{% block page_title %}Clients{% endblock %}
+{% block content %}
+<div class="card table-wrap"><table class="table"><thead><tr><th scope="col">Client</th><th scope="col">Contact</th><th scope="col">Kitchen bookings</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>{% for row in clients %}<tr><td><span class="avatar" aria-hidden="true">{{ row.client.initial }}</span> {{ row.client.display_name }}</td><td>{{ row.client.email }}<br><span class="small muted">{{ row.client.phone }}</span></td><td>{{ row.bookings }}</td><td><a class="btn btn-soft btn-sm" href="{% url 'messaging:start' %}">Message</a></td></tr>{% empty %}<tr><td colspan="4" class="empty">No kitchen clients yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
+{% block portal %}kitchen-owner{% endblock %}

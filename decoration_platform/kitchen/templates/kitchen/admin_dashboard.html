@@ -1,0 +1,34 @@
+{% extends "kitchen/kitchen_admin_base.html" %}
+{% block page_title %}Professional Kitchen Space Platform{% endblock %}
+{% block content %}
+<section class="grid g4" aria-label="Platform overview">
+  <div class="stat hl"><div class="ico">👥</div><div><div class="num">{{ stats.users }}</div><div class="lbl">Total users</div></div></div>
+  <div class="stat"><div class="ico">🧑‍🎨</div><div><div class="num">{{ stats.owners }}</div><div class="lbl">Kitchen owners</div></div></div>
+  <div class="stat"><div class="ico">👨‍🍳</div><div><div class="num">{{ stats.cooks }}</div><div class="lbl">Professional cooks</div></div></div>
+  <div class="stat"><div class="ico">🛒</div><div><div class="num">{{ stats.clients }}</div><div class="lbl">Clients</div></div></div>
+</section>
+<section class="grid g4 mt-lg">
+  <div class="stat"><div class="ico">🍲</div><div><div class="num">{{ stats.kitchens }}</div><div class="lbl">Kitchen spaces</div></div></div>
+  <div class="stat"><div class="ico">✓</div><div><div class="num">{{ stats.active }}</div><div class="lbl">Active listings</div></div></div>
+  <div class="stat"><div class="ico">⏳</div><div><div class="num">{{ stats.pending_listings }}</div><div class="lbl">Unpublished listings</div></div></div>
+  <div class="stat"><div class="ico">🚫</div><div><div class="num">{{ stats.suspended_listings }}</div><div class="lbl">Suspended listings</div></div></div>
+</section>
+<section class="grid g4 mt-lg">
+  <div class="stat"><div class="ico">📅</div><div><div class="num">{{ stats.reservations }}</div><div class="lbl">Total reservations</div></div></div>
+  <div class="stat"><div class="ico">⏳</div><div><div class="num">{{ stats.pending }}</div><div class="lbl">Pending</div></div></div>
+  <div class="stat"><div class="ico">✅</div><div><div class="num">{{ stats.confirmed }}</div><div class="lbl">Confirmed</div></div></div>
+  <div class="stat"><div class="ico">🎉</div><div><div class="num">{{ stats.completed }}</div><div class="lbl">Completed</div></div></div>
+</section>
+<section class="grid g4 mt-lg">
+  <div class="stat"><div class="ico">🚫</div><div><div class="num">{{ stats.cancelled }}</div><div class="lbl">Cancelled</div></div></div>
+  <div class="stat"><div class="ico">💰</div><div><div class="num">{{ stats.revenue }}</div><div class="lbl">Recorded revenue</div></div></div>
+  <div class="stat"><div class="ico">📈</div><div><div class="num">{{ stats.transactions }}</div><div class="lbl">Transactions listed</div></div></div>
+  <div class="stat"><div class="ico">🛡</div><div><div class="num">{{ stats.suspended_users }}</div><div class="lbl">Suspended users</div></div></div>
+</section>
+<div class="grid g2 mt-lg">
+  <section class="card"><h3>Recent platform activity</h3>{% for b in recent %}<div class="list-row"><span class="grow"><strong>{{ b.kitchen.name }}</strong><span class="small muted" style="display:block">{{ b.client.display_name }} · {{ b.starts_at|date:"M d, Y" }}</span></span><span class="badge">{{ b.get_status_display }}</span></div>{% empty %}<div class="empty">No kitchen activity.</div>{% endfor %}</section>
+  <section class="card"><h3>Recently joined</h3>{% for u in recent_users %}<div class="list-row"><span class="avatar" aria-hidden="true">{{ u.initial }}</span><span class="grow"><strong>{{ u.display_name }}</strong><span class="small muted">{{ u.email }}</span></span><span class="badge info">{{ u.get_role_display }}</span></div>{% endfor %}</section>
+</div>
+{% if audit %}<section class="card mt-lg"><h3>Audit log</h3>{% for a in audit %}<div class="list-row"><span class="grow"><strong>{{ a.action }}</strong><span class="small muted">{{ a.summary }}</span></span><span class="small muted">{{ a.created_at|date:"M d, Y g:i A" }}</span></div>{% endfor %}</section>{% endif %}
+{% endblock %}
+{% block portal %}kitchen-admin{% endblock %}

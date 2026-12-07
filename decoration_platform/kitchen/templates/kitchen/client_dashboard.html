@@ -1,0 +1,23 @@
+{% extends "kitchen/kitchen_client_base.html" %}
+{% block page_title %}Welcome, {{ user.first_name|default:user.username }}{% endblock %}
+{% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'kitchen:list' %}"><span aria-hidden="true">+</span> New kitchen booking</a>{% endblock %}
+{% block content %}
+<section class="grid g4" aria-label="Kitchen reservation summary">
+  <div class="stat hl"><div class="ico">📅</div><div><div class="num">{{ stats.total }}</div><div class="lbl">Total bookings</div></div></div>
+  <div class="stat"><div class="ico">⏳</div><div><div class="num">{{ stats.upcoming }}</div><div class="lbl">Upcoming reservations</div></div></div>
+  <div class="stat"><div class="ico">🎉</div><div><div class="num">{{ stats.completed }}</div><div class="lbl">Completed</div></div></div>
+  <div class="stat"><div class="ico">✓</div><div><div class="num">{{ stats.pending }}</div><div class="lbl">Pending</div></div></div>
+</section>
+<section class="grid g4 mt-lg" aria-label="Kitchen account summary">
+  <div class="stat"><div class="ico">🚫</div><div><div class="num">{{ stats.cancelled }}</div><div class="lbl">Cancelled</div></div></div>
+  <div class="stat"><div class="ico">★</div><div><div class="num">{{ stats.favorites }}</div><div class="lbl">Favorites</div></div></div>
+  <div class="stat"><div class="ico">✍</div><div><div class="num">{{ stats.reviews }}</div><div class="lbl">Reviews</div></div></div>
+  <div class="stat"><div class="ico">💬</div><div><div class="num">{{ recent_messages|length }}</div><div class="lbl">Recent messages</div></div></div>
+</section>
+<div class="grid g2 mt-lg">
+  <section class="card"><div class="card-head"><h3>Upcoming reservations</h3><a class="small" href="{% url 'kitchen:client_bookings' %}">View all</a></div>{% for b in upcoming %}<a class="list-row" href="{% url 'kitchen:client_booking_detail' b.pk %}"><span class="grow"><strong>{{ b.kitchen.name }}</strong><span class="small muted" style="display:block">{{ b.starts_at|date:"M d, Y g:i A" }}</span></span><span class="badge ok">{{ b.get_status_display }}</span></a>{% empty %}<div class="empty">No upcoming reservations.</div>{% endfor %}</section>
+  <section class="card"><div class="card-head"><h3>Recently received</h3></div>{% for b in recent %}<a class="list-row" href="{% url 'kitchen:client_booking_detail' b.pk %}"><span class="grow"><strong>{{ b.kitchen.name }}</strong><span class="small muted" style="display:block">{{ b.reference }} · {{ b.created_at|date:"M d, Y" }}</span></span><span class="badge">{{ b.get_status_display }}</span></a>{% empty %}<div class="empty">No kitchen activity yet.</div>{% endfor %}</section>
+  <section class="card"><h3>Recommended kitchens</h3>{% for k in recommended %}<a class="list-row" href="{% url 'kitchen:detail' k.pk %}"><span class="grow"><strong>{{ k.name }}</strong><span class="small muted">{{ k.location }}</span></span></a>{% empty %}<div class="empty">No recommendations yet.</div>{% endfor %}</section>
+  <section class="card"><h3>Favorite kitchens</h3>{% for f in favorites %}<a class="list-row" href="{% url 'kitchen:detail' f.kitchen.pk %}"><span class="grow"><strong>{{ f.kitchen.name }}</strong><span class="small muted">{{ f.kitchen.location }}</span></span></a>{% empty %}<div class="empty">Save kitchens to favorites.</div>{% endfor %}</section>
+</div>
+{% endblock %}

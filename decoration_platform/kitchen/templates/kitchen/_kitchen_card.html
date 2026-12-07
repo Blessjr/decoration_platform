@@ -1,0 +1,21 @@
+{% load core_extras %}
+<article class="svc kitchen-card">
+  <a class="cover kitchen-card__cover" href="{% url 'kitchen:detail' kitchen.pk %}" aria-label="{{ kitchen.name }} details">
+    {% if kitchen.media.all.0.image %}<img src="{{ kitchen.media.all.0.image.url }}" alt="" loading="lazy">{% else %}<span aria-hidden="true">🍲</span>{% endif %}
+  </a>
+  <div class="body">
+    <span class="small muted">{{ kitchen.get_category_display }}</span>
+    <h3><a href="{% url 'kitchen:detail' kitchen.pk %}">{{ kitchen.name }}</a></h3>
+    <p class="small muted">{{ kitchen.short_description|default:kitchen.description|truncatechars:100 }}</p>
+    <p class="small"><span aria-hidden="true">📍</span> {{ kitchen.location }}</p>
+    {% if kitchen.review_count %}<p class="small">{% stars kitchen.avg_rating %} ({{ kitchen.review_count }})</p>{% elif kitchen.review_stats.n %}<p class="small">{% stars kitchen.review_stats.avg %} ({{ kitchen.review_stats.n }})</p>{% endif %}
+    <p class="price">
+      {% if kitchen.hourly_price is not None %}{{ kitchen.hourly_price|money }}/hr
+      {% elif kitchen.daily_price is not None %}{{ kitchen.daily_price|money }}/day
+      {% elif kitchen.weekly_price is not None %}{{ kitchen.weekly_price|money }}/wk
+      {% elif kitchen.monthly_price is not None %}{{ kitchen.monthly_price|money }}/mo
+      {% else %}Price on request{% endif %}
+    </p>
+    <div class="actions"><a class="btn btn-soft btn-sm" href="{% url 'kitchen:detail' kitchen.pk %}">Details</a><a class="btn btn-brand btn-sm" href="{% url 'kitchen:booking_create' kitchen.pk %}">Book</a></div>
+  </div>
+</article>

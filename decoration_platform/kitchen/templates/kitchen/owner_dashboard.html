@@ -1,0 +1,30 @@
+{% extends "kitchen/kitchen_owner_base.html" %}
+{% block page_title %}Imma's Exortic Kitchen · Owner{% endblock %}
+{% block topbar_actions %}<a class="btn btn-brand btn-sm" href="{% url 'kitchen:owner_kitchen_create' %}"><span aria-hidden="true">+</span> Add kitchen</a>{% endblock %}
+{% block content %}
+<section class="grid g4" aria-label="Kitchen owner summary">
+  <div class="stat hl"><div class="ico">🍲</div><div><div class="num">{{ stats.kitchens }}</div><div class="lbl">Registered kitchens</div></div></div>
+  <div class="stat"><div class="ico">✓</div><div><div class="num">{{ stats.active }}</div><div class="lbl">Active listings</div></div></div>
+  <div class="stat"><div class="ico">📅</div><div><div class="num">{{ stats.bookings }}</div><div class="lbl">Bookings received</div></div></div>
+  <div class="stat"><div class="ico">⏳</div><div><div class="num">{{ stats.pending }}</div><div class="lbl">Pending requests</div></div></div>
+</section>
+<section class="grid g4 mt-lg">
+  <div class="stat"><div class="ico">✅</div><div><div class="num">{{ stats.confirmed }}</div><div class="lbl">Confirmed</div></div></div>
+  <div class="stat"><div class="ico">🚫</div><div><div class="num">{{ stats.cancelled }}</div><div class="lbl">Cancelled</div></div></div>
+  <div class="stat"><div class="ico">💰</div><div><div class="num">{{ stats.earnings }}</div><div class="lbl">Total earnings recorded</div></div></div>
+  <div class="stat"><div class="ico">📈</div><div><div class="num">{{ stats.occupancy }}%</div><div class="lbl">Occupancy (approx.)</div></div></div>
+</section>
+<section class="grid g4 mt-lg">
+  <div class="stat"><div class="ico">🗓</div><div><div class="num">{{ stats.monthly }}</div><div class="lbl">Monthly revenue recorded</div></div></div>
+  <div class="stat"><div class="ico">📆</div><div><div class="num">{{ stats.yearly }}</div><div class="lbl">Yearly revenue recorded</div></div></div>
+  <div class="stat"><div class="ico">★</div><div><div class="num">{{ reviews|length }}</div><div class="lbl">Recent reviews</div></div></div>
+  <div class="stat"><div class="ico">🔔</div><div><div class="num">{{ notifications|length }}</div><div class="lbl">Alerts</div></div></div>
+</section>
+<div class="grid g2 mt-lg">
+  <section class="card"><div class="card-head"><h3>Upcoming reservations</h3><a class="small" href="{% url 'kitchen:owner_bookings' %}">View all</a></div>{% for b in upcoming %}<a class="list-row" href="{% url 'kitchen:owner_booking_detail' b.pk %}"><span class="grow"><strong>{{ b.kitchen.name }}</strong><span class="small muted" style="display:block">{{ b.starts_at|date:"M d, Y g:i A" }}</span></span></a>{% empty %}<div class="empty">No upcoming reservations.</div>{% endfor %}</section>
+  <section class="card"><div class="card-head"><h3>Recently received inquiries</h3></div>{% for c in recent_inquiries %}<a class="list-row" href="{% url 'messaging:thread' c.pk %}"><span class="grow"><strong>{{ c.subject|default:"Conversation" }}</strong><span class="small muted" style="display:block">{{ c.updated_at|timesince }} ago</span></span></a>{% empty %}<div class="empty">No inquiries.</div>{% endfor %}</section>
+  <section class="card"><h3>Your kitchens</h3>{% for k in kitchens %}<a class="list-row" href="{% url 'kitchen:owner_kitchen_edit' k.pk %}"><span class="grow"><strong>{{ k.name }}</strong><span class="small muted" style="display:block">{{ k.get_category_display }}</span></span>{% if k.is_published %}<span class="badge ok">Live</span>{% else %}<span class="badge muted">Draft</span>{% endif %}</a>{% empty %}<div class="empty">No kitchens yet.</div>{% endfor %}</section>
+  <section class="card"><h3>Recent customer reviews</h3>{% for r in reviews %}<div class="list-row"><span class="grow"><strong>{{ r.client.display_name }}</strong><span class="small muted" style="display:block">{{ r.kitchen.name }} · {{ r.rating }}/5</span></span></div>{% empty %}<div class="empty">No reviews yet.</div>{% endfor %}</section>
+</div>
+{% endblock %}
+{% block portal %}kitchen-owner{% endblock %}

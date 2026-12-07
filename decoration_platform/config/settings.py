@@ -98,6 +98,7 @@ INSTALLED_APPS = [
     "admin_portal",
     "chatbot",
     "messaging",
+    "kitchen",
 ]
 
 MIDDLEWARE = [

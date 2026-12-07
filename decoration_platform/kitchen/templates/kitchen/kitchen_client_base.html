@@ -1,0 +1,12 @@
+{% extends "dashboard_base.html" %}
+{% block portal %}kitchen-client{% endblock %}
+{% block role_label %}Kitchen client{% endblock %}
+{% block nav %}
+  <a href="{% url 'kitchen:client_dashboard' %}" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">▦</span> Overview</a>
+  <a href="{% url 'kitchen:list' %}" {% if active == 'discover' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">🔍</span> Discover kitchens</a>
+  <a href="{% url 'kitchen:client_bookings' %}" {% if active == 'bookings' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">📅</span> My reservations</a>
+  <a href="{% url 'kitchen:client_favorites' %}" {% if active == 'favorites' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">★</span> Favorites</a>
+  <a href="{% url 'kitchen:client_reviews' %}" {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">✍</span> My reviews</a>
+  <a href="{% url 'messaging:inbox' %}"><span aria-hidden="true">💬</span> Messages</a>
+  <a href="{% url 'kitchen:landing' %}"><span aria-hidden="true">🏠</span> Kitchen home</a>
+{% endblock %}

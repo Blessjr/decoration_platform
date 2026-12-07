@@ -1624,3 +1624,75 @@ body[data-portal="admin"] .topbar { background: #f8fafc; border-color: #e2e8f0; 
 .signup-trust a { color:var(--brand-dark); }
 .forgot-link { font-size:.88rem; font-weight:600; }
 .form-footer-row { display:flex; justify-content:flex-end; margin:.15rem 0 .9rem; }
+
+
+/* Timeline */
+.timeline { list-style:none; padding:0; margin:0; border-left:2px solid var(--line); }
+.timeline li { position:relative; padding:.55rem 0 .55rem 1.1rem; }
+.timeline li::before { content:""; position:absolute; left:-5px; top:.95rem; width:8px; height:8px; border-radius:50%; background:var(--portal-accent,var(--brand)); }
+.timeline .when { display:block; font-size:.78rem; color:var(--muted); }
+
+/* ---------- Imma's Exortic Kitchen: separate professional kitchen-space site ---------- */
+/* Owner Dark Green #14532D + Warm Gold #D4A853; Client Blue #1D4ED8 + Light Gray; Admin Navy + Purple. */
+.kitchen-hero { position:relative; padding: clamp(3rem,8vw,6rem) 0; background: radial-gradient(circle at 15% 20%, color-mix(in srgb,var(--kitchen-gold,#D4A853) 28%, transparent), transparent 45%), linear-gradient(135deg,#f8f3e8,#fbf6ee 55%, color-mix(in srgb,#14532D 16%,#fbf6ee)); overflow:hidden; }
+.kitchen-hero__inner { max-width:900px; }
+.kitchen-hero__actions { margin-top:1.5rem; }
+.kitchen-hero__roles { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1.5rem; }
+.kitchen-hero .eyebrow { color:#14532D; }
+.kitchen-feature { border-top:3px solid color-mix(in srgb,var(--brand) 55%, var(--line)); }
+.kitchen-card__cover { background:linear-gradient(135deg,#e8f0e4,#f7ead6); }
+.kitchen-detail-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(min(320px,100%),.42fr); gap:1.5rem; align-items:start; }
+.kitchen-book-aside { position:sticky; top:84px; }
+.kitchen-media-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:1rem; }
+.kitchen-media-grid img,.kitchen-media-grid video { width:100%; border-radius:12px; aspect-ratio:4/3; object-fit:cover; }
+.kitchen-filters__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:.75rem; margin-bottom:1rem; }
+.kitchen-booking-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:1rem; align-items:start; }
+.kitchen-decision-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:1rem; }
+.kitchen-form { max-width:960px; }
+.kitchen-dash-card { min-height:260px; display:flex; flex-direction:column; align-items:flex-start; gap:.75rem; }
+.kitchen-dash-card .btn { margin-top:auto; }
+.kitchen-dash-card--owner { border-top:4px solid #14532D; }
+.kitchen-dash-card--client { border-top:4px solid #1D4ED8; }
+.kitchen-dash-card--admin { border-top:4px solid #0F172A; }
+body[data-portal="kitchen-owner"] { --brand:#14532D; --brand-dark:color-mix(in srgb,#14532D 78%, black); --brand-darker:#0f3d20; --brand-soft:color-mix(in srgb,#D4A853 18%, white); --brand-contrast:#ffffff; --portal-accent:#14532D; --kitchen-gold:#D4A853; }
+body[data-portal="kitchen-owner"] .sidebar { background:#0f2f1c; }
+body[data-portal="kitchen-owner"] .sidebar nav a.active { background:#D4A853; color:#14301c; }
+body[data-portal="kitchen-owner"] .role-tag { background:#D4A853; color:#14301c; }
+body[data-portal="kitchen-owner"] .stat.hl { background:#14532D; }
+body[data-portal="kitchen-owner"] .btn-brand { background:#14532D; }
+body[data-portal="kitchen-owner"] .btn-brand:hover { background:#0f3d20; }
+body[data-portal="kitchen-client"] { --brand:#1D4ED8; --brand-dark:color-mix(in srgb,#1D4ED8 78%, black); --brand-darker:#173a9d; --brand-soft:#eff6ff; --brand-contrast:#ffffff; --portal-accent:#1D4ED8; --cream:#F8FAFC; }
+body[data-portal="kitchen-client"] .sidebar { background:#0f172a; }
+body[data-portal="kitchen-client"] .sidebar nav a.active { background:#e2e8f0; color:#0f172a; }
+body[data-portal="kitchen-client"] .role-tag { background:#1D4ED8; color:#ffffff; }
+body[data-portal="kitchen-admin"] { --brand:#7C3AED; --brand-dark:color-mix(in srgb,#7C3AED 72%, black); --brand-darker:#5b21b6; --brand-soft:color-mix(in srgb,#7C3AED 14%, white); --brand-contrast:#ffffff; --portal-accent:#7C3AED; }
+body[data-portal="kitchen-admin"] .sidebar { background:#0F172A; }
+body[data-portal="kitchen-admin"] .sidebar nav a.active { background:#7C3AED; color:#ffffff; }
+body[data-portal="kitchen-admin"] .role-tag { background:#7C3AED; color:#ffffff; }
+body[data-portal="kitchen-admin"] .stat.hl { background:#0F172A; }
+@media (max-width: 900px) { .kitchen-detail-grid { grid-template-columns:1fr; } .kitchen-book-aside { position:static; } }
+@media (max-width: 560px) { .kitchen-hero { padding:2.5rem 0; } .kitchen-hero__actions .btn { width:100%; } }
+
+/* Imma's Exortic Kitchen — richer attractive landing + shared-account login */
+.kitchen-hero { background: radial-gradient(circle at 85% 15%, color-mix(in srgb,#D4A853 34%, transparent), transparent 40%), radial-gradient(circle at 12% 22%, color-mix(in srgb,#14532D 18%, transparent), transparent 38%), linear-gradient(135deg,#fbf3e4,#fbf6ee 50%, color-mix(in srgb,#14532D 18%,#fbf6ee)); }
+.kitchen-hero__inner { max-width: 980px; }
+.kitchen-hero h1 { font-size: clamp(2.6rem, 7vw, 5.2rem); letter-spacing:-.03em; }
+.kitchen-hero .lead { max-width:62ch; }
+.kitchen-hero__actions { gap:.75rem; }
+.kitchen-hero__roles { align-items:center; }
+.kitchen-hero__roles .badge { background:color-mix(in srgb,#14532D 10%, white); color:#14532D; border:1px solid color-mix(in srgb,#14532D 22%, var(--line)); }
+.kitchen-feature { transition: transform .15s ease, box-shadow .15s ease; }
+.kitchen-feature:hover { transform:translateY(-3px); box-shadow:var(--shadow-lg); }
+.kitchen-dash-card { background: linear-gradient(180deg, var(--card), color-mix(in srgb,var(--brand) 5%, var(--card))); }
+.kitchen-login-page { padding-top: clamp(1.5rem,5vw,3.5rem); padding-bottom: clamp(2rem,5vw,4rem); }
+.kitchen-login-card { display:grid; grid-template-columns:minmax(min(320px,100%),1fr) minmax(min(320px,100%),.95fr); gap:1.5rem; align-items:stretch; }
+.kitchen-login-card__intro { background:linear-gradient(150deg,#14532D,#0f3d20); color:#fff; border-radius:var(--radius-lg); padding:clamp(1.5rem,4vw,2.75rem); }
+.kitchen-login-card__intro h1 { color:#fff; }
+.kitchen-login-card__intro p { color:#ecfdf3; }
+.kitchen-login-card__intro .muted { color:#d9efe1; }
+.kitchen-login-card__intro .eyebrow { color:#D4A853; }
+.kitchen-login-card__intro ul { list-style:none; padding:0; margin:1.25rem 0; display:grid; gap:.55rem; }
+.kitchen-login-card__intro li { padding:.55rem .75rem; border:1px solid rgba(255,255,255,.2); border-radius:12px; background:rgba(255,255,255,.08); }
+.kitchen-login-card__form { max-width:none; }
+@media (max-width: 800px) { .kitchen-login-card { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion: reduce) { .kitchen-feature:hover { transform:none; } }

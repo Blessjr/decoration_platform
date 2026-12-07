@@ -1,4 +1,4 @@
-{% load static core_extras %}<!doctype html>
+﻿{% load static core_extras %}<!doctype html>
 {% comment %}
   Public site layout (also the parent of the dashboard layouts).
 
@@ -104,6 +104,8 @@
         <a href="{% url 'core:reviews' %}"{% if current == 'reviews' %} aria-current="page"{% endif %}>Reviews</a>
         <a href="{% url 'core:about' %}"{% if current == 'about' %} aria-current="page"{% endif %}>About</a>
         <a href="{% url 'core:contact' %}"{% if current == 'contact' %} aria-current="page"{% endif %}>Contact</a>
+        <a href="{% url 'kitchen:landing' %}">Imma's Exortic Kitchen</a>
+
         {% endwith %}
         {% if user.is_authenticated %}
           <a class="btn btn-brand btn-sm nav-cta" href="{% url 'accounts:dashboard' %}">My dashboard</a>
