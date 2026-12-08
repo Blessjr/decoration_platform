@@ -5,6 +5,11 @@ db.sqlite3
 .env
 /media/
 staticfiles/
+
+# Seed-generated copies inside assets/media; crawled sources stay tracked.
+assets/media/branding/
+assets/media/portfolio/thumbs/
+assets/media/**/*_???????.jpg
 .DS_Store
 .vercel
 .env*
