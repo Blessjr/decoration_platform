@@ -1,6 +1,0 @@
-{% extends "kitchen/kitchen_owner_base.html" %}{% load core_extras %}
-{% block page_title %}Customer reviews{% endblock %}
-{% block content %}
-<div class="stack">{% for r in reviews %}<article class="card">{% stars r.rating %}<h3>{{ r.client.display_name }} · {{ r.kitchen.name }}</h3><p>{{ r.comment|linebreaksbr }}</p><div class="small muted">Kitchen {{ r.kitchen_cleanliness }}/5 · Equipment {{ r.equipment_quality }}/5 · Professionalism {{ r.owner_professionalism }}/5</div>{% if r.photo %}<img class="thumb" src="{{ r.photo.url }}" alt="Review photo" loading="lazy">{% endif %}<form method="post" action="{% url 'kitchen:owner_review_toggle' r.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">{% if r.is_visible %}Hide{% else %}Show{% endif %}</button></form><details class="reply-toggle"><summary>{% if r.owner_reply %}Edit reply{% else %}Reply publicly{% endif %}</summary><form method="post" action="{% url 'kitchen:owner_review_reply' r.pk %}">{% csrf_token %}<label class="form-field">Public reply<textarea name="owner_reply">{{ r.owner_reply }}</textarea></label><button class="btn btn-soft btn-sm">Save reply</button></form></details></article>{% empty %}<div class="empty card">No kitchen reviews yet.</div>{% endfor %}</div>
-{% endblock %}
-{% block portal %}kitchen-owner{% endblock %}

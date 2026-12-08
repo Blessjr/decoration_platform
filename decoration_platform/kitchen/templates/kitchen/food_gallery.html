@@ -1,0 +1,5 @@
+{% extends "kitchen/food_base.html" %}
+{% block title %}Food Gallery · IMMA'S EXOTIC KITCHEN{% endblock %}
+{% block content %}<div class="food-page-head"><p class="eyebrow">Meals + kitchen photographs</p><h1>Food Gallery</h1><p>Only owner-published + customer-submitted images appear. No stock photography or invented food imagery.</p></div><div class="food-gallery-grid">{% for item in gallery %}<figure><img src="{{ item.image.url }}" alt="{{ item.title|default:item.caption|default:'Food photograph' }}" loading="lazy"><figcaption>{{ item.title }} {{ item.caption }}</figcaption></figure>{% endfor %}{% for meal in meals_with_images %}<figure><img src="{{ meal.image.url }}" alt="{{ meal.name }}" loading="lazy"><figcaption>{{ meal.name }}</figcaption></figure>{% endfor %}</div>{% if not gallery and not meals_with_images %}<div class="empty card">No food photographs published.</div>{% endif %}{% endblock %}
+{% block portal %}kitchen-client{% endblock %}
+

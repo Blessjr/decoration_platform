@@ -1,86 +1,96 @@
 from django import forms
-from django.utils import timezone
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.password_validation import validate_password
 
-from .models import KitchenBooking, KitchenMedia, KitchenReview, KitchenSpace
 
+class KitchenRegisterForm(UserCreationForm):
+    email = forms.EmailField(required=True, widget=forms.EmailInput(attrs={"autocomplete": "email"}))
+    first_name = forms.CharField(required=True, max_length=150, widget=forms.TextInput(attrs={"autocomplete": "given-name"}))
+    last_name = forms.CharField(required=True, max_length=150, widget=forms.TextInput(attrs={"autocomplete": "family-name"}))
+    phone = forms.CharField(required=False, max_length=30, widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}))
+    registration_role = forms.ChoiceField(required=True, label="Account type", choices=[("CLIENT", "Customer"), ("OWNER", "Kitchen owner / professional cook")], initial="CLIENT")
+    agree_terms = forms.BooleanField(required=True, label="I agree to kitchen ordering terms, cancellation, delivery + privacy policies")
 
-class KitchenSpaceForm(forms.ModelForm):
     class Meta:
-        model = KitchenSpace
-        fields = [
-            "name", "category", "short_description", "description", "location", "city", "state", "postal_code",
-            "capacity", "cooking_stations", "dimensions_length_cm", "dimensions_width_cm", "ceiling_height_cm",
-            "equipment", "amenities", "safety_certifications", "operating_hours", "hourly_price", "daily_price",
-            "weekly_price", "monthly_price", "discount_percent", "additional_service_charge", "security_deposit",
-            "booking_policy", "cancellation_policy", "is_published", "is_unavailable",
-        ]
-        widgets = {
-            "description": forms.Textarea(attrs={"rows": 5}),
-            "equipment": forms.Textarea(attrs={"rows": 3}),
-            "amenities": forms.Textarea(attrs={"rows": 3}),
-            "safety_certifications": forms.Textarea(attrs={"rows": 3}),
-            "booking_policy": forms.Textarea(attrs={"rows": 3}),
-            "cancellation_policy": forms.Textarea(attrs={"rows": 3}),
-        }
-
-    def clean_discount_percent(self):
-        value = self.cleaned_data.get("discount_percent") or 0
-        if value > 100:
-            raise forms.ValidationError("Discount cannot exceed 100%.")
-        return value
-
-
-class KitchenMediaForm(forms.ModelForm):
-    class Meta:
-        model = KitchenMedia
-        fields = ["kind", "title", "image", "video"]
-
-
-class KitchenBookingForm(forms.Form):
-    starts_at = forms.DateTimeField(
-        label="Start", required=True,
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-    )
-    ends_at = forms.DateTimeField(
-        label="End", required=True,
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-    )
-    num_users = forms.IntegerField(label="Number of users", min_value=1, initial=1)
-    activities = forms.CharField(label="Intended kitchen activities", required=False, widget=forms.Textarea(attrs={"rows": 3}))
-    requirements = forms.CharField(label="Special requirements", required=False, widget=forms.Textarea(attrs={"rows": 3}))
-    contact_phone = forms.CharField(label="Contact phone", required=False, widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}))
-    discount_code = forms.CharField(label="Discount code", required=False, max_length=60)
-
-    def clean_starts_at(self):
-        value = self.cleaned_data["starts_at"]
-        if value < timezone.now().replace(second=0, microsecond=0):
-            raise forms.ValidationError("Choose a future start time.")
-        if timezone.is_naive(value):
-            value = timezone.make_aware(value)
-        return value
-
-    def clean(self):
-        cleaned = super().clean()
-        start = cleaned.get("starts_at")
-        end = cleaned.get("ends_at")
-        if start and end:
-            if timezone.is_naive(end):
-                end = timezone.make_aware(end)
-                cleaned["ends_at"] = end
-            if end <= start:
-                self.add_error("ends_at", "End must be after start.")
-        return cleaned
-
-
-class KitchenReviewForm(forms.ModelForm):
-    class Meta:
-        model = KitchenReview
-        fields = ["rating", "comment", "kitchen_cleanliness", "equipment_quality", "owner_professionalism", "photo"]
-        widgets = {"comment": forms.Textarea(attrs={"rows": 4}), "rating": forms.RadioSelect}
-        labels = {"owner_professionalism": "Owner professionalism"}
+        from .models import KitchenUser
+        model = KitchenUser
+        fields = ("username", "first_name", "last_name", "email", "phone", "password1", "password2")
+        widgets = {"username": forms.TextInput(attrs={"autocomplete": "username"})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["kitchen_cleanliness"].widget.attrs.update({"min": 1, "max": 5})
-        self.fields["equipment_quality"].widget.attrs.update({"min": 1, "max": 5})
-        self.fields["owner_professionalism"].widget.attrs.update({"min": 1, "max": 5})
+        self.fields["password1"].widget.attrs["autocomplete"] = "new-password"
+        self.fields["password2"].widget.attrs["autocomplete"] = "new-password"
+        self.fields["password1"].label = "Password"
+        self.fields["password2"].label = "Confirm password"
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.role = "CLIENT"
+        user.is_staff = False
+        user.is_superuser = False
+        if commit:
+            user.save(using="kitchen")
+        return user
+
+
+class KitchenLoginForm(forms.Form):
+    username = forms.CharField(required=True, label="Username or email", widget=forms.TextInput(attrs={"autocomplete": "username", "autofocus": True}))
+    password = forms.CharField(required=True, label="Password", widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
+
+
+class KitchenChangePasswordForm(forms.Form):
+    current_password = forms.CharField(required=True, label="Current password", widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
+    new_password1 = forms.CharField(required=True, label="New password", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+    new_password2 = forms.CharField(required=True, label="Confirm new password", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_current_password(self):
+        pw = self.cleaned_data.get("current_password", "")
+        if self.user and not self.user.check_password(pw):
+            raise forms.ValidationError("Current password is incorrect.")
+        return pw
+
+    def clean(self):
+        cleaned = super().clean()
+        p1 = cleaned.get("new_password1")
+        p2 = cleaned.get("new_password2")
+        if p1 and p2 and p1 != p2:
+            self.add_error("new_password2", "The two passwords don't match.")
+        if p1:
+            try:
+                validate_password(p1, user=self.user)
+            except forms.ValidationError as e:
+                for message in getattr(e, "messages", [str(e)]):
+                    self.add_error("new_password1", message)
+        return cleaned
+
+
+class KitchenPasswordResetRequestForm(forms.Form):
+    email = forms.EmailField(required=True, widget=forms.EmailInput(attrs={"autocomplete": "email"}))
+
+
+class KitchenPasswordResetVerifyForm(forms.Form):
+    code = forms.CharField(required=True, min_length=6, max_length=6, label="Six-digit recovery code", widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric", "maxlength": 6, "minlength": 6, "pattern": "[0-9]{6}"}))
+    new_password1 = forms.CharField(required=True, label="New password", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+    new_password2 = forms.CharField(required=True, label="Confirm new password", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+
+    def clean_code(self):
+        return (self.cleaned_data.get("code") or "").strip()
+
+    def clean(self):
+        cleaned = super().clean()
+        p1 = cleaned.get("new_password1")
+        p2 = cleaned.get("new_password2")
+        if p1 and p2 and p1 != p2:
+            self.add_error("new_password2", "The two passwords don't match.")
+        if p1:
+            try:
+                validate_password(p1)
+            except forms.ValidationError as e:
+                for message in getattr(e, "messages", [str(e)]):
+                    self.add_error("new_password1", message)
+        return cleaned

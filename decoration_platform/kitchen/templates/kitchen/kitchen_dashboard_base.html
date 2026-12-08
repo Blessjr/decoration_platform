@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block portal %}kitchen{% endblock %}
+{% block body %}
+<div class="dash kitchen-dash" data-kitchen-dashboard>
+  <a class="skip-link skip-link--dash" href="#main">Skip to main content</a>
+  <aside class="sidebar kitchen-dash__sidebar" id="sidebar" aria-label="Kitchen dashboard menu">
+    <a class="brand kitchen-dash__brand" href="{% url 'kitchen:landing' %}">
+      <span class="mark kitchen-dash__mark" aria-hidden="true">I</span>
+      <span><strong>Imma's Exotic Kitchen</strong><small>Kitchen workspace</small></span>
+    </a>
+    <div class="role-wrap"><span class="role-tag kitchen-dash__role">{% block role_label %}Kitchen{% endblock %}</span></div>
+    <nav aria-label="Kitchen dashboard sections">{% block nav %}{% endblock %}</nav>
+    <form class="logout kitchen-dash__logout" method="post" action="{% url 'kitchen:kitchen_logout' %}">
+      {% csrf_token %}<button type="submit"><span aria-hidden="true">⎋</span> Log out</button>
+    </form>
+  </aside>
+  <div class="sidebar-backdrop" data-sidebar-backdrop hidden></div>
+  <div class="dash-main kitchen-dash__main">
+    <header class="topbar kitchen-dash__topbar">
+      <div class="row kitchen-dash__heading-row">
+        <button type="button" class="menu-btn kitchen-dash__menu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true">☰</span></button>
+        <div><p class="kitchen-dash__eyebrow">{% block page_eyebrow %}IMMA'S EXOTIC KITCHEN{% endblock %}</p><h1>{% block page_title %}Dashboard{% endblock %}</h1>{% block page_subtitle %}{% endblock %}</div>
+      </div>
+      <div class="right kitchen-dash__topbar-actions">
+        {% block topbar_actions %}{% endblock %}
+        <a class="me kitchen-dash__user" href="{% url 'kitchen:kitchen_profile' %}">
+          <span class="me-name">{{ kitchen_user.display_name|default:kitchen_user.username }}</span>
+          <span class="avatar kitchen-dash__avatar" aria-hidden="true">{{ kitchen_user.initial|default:"?" }}</span>
+        </a>
+      </div>
+    </header>
+    <main class="dash-content kitchen-dash__content" id="main" tabindex="-1">
+      {% include "partials/messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

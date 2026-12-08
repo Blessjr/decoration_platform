@@ -1,12 +1,22 @@
-{% extends "dashboard_base.html" %}
+{% extends "kitchen/kitchen_dashboard_base.html" %}
 {% block portal %}kitchen-owner{% endblock %}
-{% block role_label %}Kitchen owner / cook{% endblock %}
+{% block role_label %}Owner / staff · kitchen + food{% endblock %}
 {% block nav %}
-  <a href="{% url 'kitchen:owner_dashboard' %}" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">▦</span> Overview</a>
-  <a href="{% url 'kitchen:owner_kitchens' %}" {% if active == 'kitchens' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">🍲</span> Kitchen spaces</a>
-  <a href="{% url 'kitchen:owner_bookings' %}" {% if active == 'bookings' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">📅</span> Bookings</a>
-  <a href="{% url 'kitchen:owner_clients' %}" {% if active == 'clients' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">👥</span> Clients</a>
-  <a href="{% url 'kitchen:owner_reviews' %}" {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">★</span> Reviews</a>
-  <a href="{% url 'messaging:inbox' %}"><span aria-hidden="true">💬</span> Messages</a>
-  <a href="{% url 'kitchen:owner_kitchen_create' %}"><span aria-hidden="true">+</span> Add kitchen</a>
+  <a href="{% url 'kitchen:owner_dashboard' %}" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}>Overview</a>
+  <a href="{% url 'kitchen:owner_meals' %}" {% if active == 'meals' %}class="active" aria-current="page"{% endif %}>Food menu</a>
+  <a href="{% url 'kitchen:owner_categories' %}">Food categories</a>
+  <a href="{% url 'kitchen:owner_orders' %}" {% if active == 'orders' %}class="active" aria-current="page"{% endif %}>Orders</a>
+  <a href="{% url 'kitchen:owner_orders' %}">Kitchen operations</a>
+  <a href="{% url 'kitchen:owner_delivery' %}">Delivery management</a>
+  <a href="{% url 'kitchen:owner_orders' %}?status=DISPATCHED">Dispatch</a>
+  <a href="{% url 'kitchen:owner_clients' %}" {% if active == 'clients' %}class="active" aria-current="page"{% endif %}>Customers</a>
+  <a href="{% url 'kitchen:owner_reviews' %}" {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}>Reviews</a>
+  <a href="{% url 'kitchen:owner_promotions' %}">Promotions + discounts</a>
+  <a href="{% url 'kitchen:owner_inventory' %}">Inventory + ingredients</a>
+  <a href="{% url 'kitchen:stock_movements' %}">Stock movements</a>
+  <a href="{% url 'kitchen:owner_reports' %}">Reports + analytics</a>
+  <a href="{% url 'kitchen:owner_support' %}">Support + complaints</a>
+  <a href="{% url 'kitchen:food_notifications' %}">Notifications</a>
+  <a href="{% url 'kitchen:owner_settings' %}">Business settings</a>
+  <a href="{% url 'kitchen:owner_meal_create' %}">Add meal</a>
 {% endblock %}

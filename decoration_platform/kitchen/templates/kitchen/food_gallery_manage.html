@@ -1,0 +1,6 @@
+{% extends "kitchen/kitchen_owner_base.html" %}
+{% block page_eyebrow %}CONTENT · FOOD GALLERY{% endblock %}
+{% block page_title %}Food + kitchen photographs{% endblock %}
+{% block content %}<section class="card kitchen-dash-section"><h2>Add photograph</h2><form method="post" action="{% url 'kitchen:owner_gallery_add' %}" enctype="multipart/form-data" class="signup-form">{% csrf_token %}<div class="form-field"><label for="gallery-image-upload">Image</label><input id="gallery-image-upload" name="image" type="file" accept="image/*" required></div><div class="form-field"><label for="gallery-title-input">Title</label><input id="gallery-title-input" name="title"></div><div class="form-field"><label for="gallery-caption-input">Caption</label><textarea id="gallery-caption-input" name="caption" rows="3"></textarea></div><button type="submit" class="btn btn-brand">Add image</button></form></section><div class="food-gallery-grid kitchen-dash-section">{% for item in gallery %}<figure><img src="{{ item.image.url }}" alt="{{ item.title|default:'Food photograph' }}"><figcaption>{{ item.title }} {{ item.caption }}</figcaption></figure>{% empty %}<div class="empty">No gallery photographs.</div>{% endfor %}</div>{% endblock %}
+{% block portal %}kitchen-owner{% endblock %}
+

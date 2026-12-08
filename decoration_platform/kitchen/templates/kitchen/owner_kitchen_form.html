@@ -1,9 +1,0 @@
-{% extends "kitchen/kitchen_owner_base.html" %}
-{% block page_title %}{% if kitchen %}Edit kitchen{% else %}Add kitchen{% endif %}{% endblock %}
-{% block content %}
-<form method="post" class="card kitchen-form">{% csrf_token %}{% include "partials/form_fields.html" with form=form %}<button class="btn btn-brand">Save kitchen</button></form>
-{% if kitchen %}
-<section class="card mt-lg" aria-labelledby="media-title"><h3 id="media-title">Upload photos + videos</h3><form method="post" enctype="multipart/form-data" action="{% url 'kitchen:media_upload' kitchen.pk %}">{% csrf_token %}<div class="form-field"><label for="m-kind">Type</label><select id="m-kind" name="kind"><option value="PHOTO">Photograph</option><option value="VIDEO">Video</option></select></div><div class="form-field"><label for="m-title">Title</label><input id="m-title" name="title" type="text"></div><div class="form-field"><label for="m-image">Photo</label><input id="m-image" name="image" type="file" accept="image/*"></div><div class="form-field"><label for="m-video">Video</label><input id="m-video" name="video" type="file" accept="video/*"></div><button class="btn btn-soft">Upload</button></form></section>
-{% endif %}
-{% endblock %}
-{% block portal %}kitchen-owner{% endblock %}

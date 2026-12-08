@@ -1,7 +1,32 @@
 ﻿from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.urls import reverse
 
+
+class KitchenUser(AbstractUser):
+    class Role(models.TextChoices):
+        CLIENT = "CLIENT", "Client"
+        OWNER = "OWNER", "Kitchen owner / professional cook"
+        ADMIN = "ADMIN", "Administrator"
+
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.CLIENT, db_index=True)
+    phone = models.CharField(max_length=30, blank=True)
+    avatar = models.ImageField(upload_to="kitchen/avatars/", blank=True, null=True)
+
+    groups = models.ManyToManyField("auth.Group", verbose_name="groups", blank=True, related_name="kitchen_user_set", related_query_name="kitchen_user")
+    user_permissions = models.ManyToManyField("auth.Permission", verbose_name="user permissions", blank=True, related_name="kitchen_user_set", related_query_name="kitchen_user")
+    @property
+    def effective_role(self):
+        return self.Role.ADMIN if self.is_superuser else self.role
+
+    @property
+    def display_name(self):
+        return self.get_full_name() or self.username
+
+    @property
+    def initial(self):
+        return (self.display_name[:1] or "?").upper()
 
 class KitchenSpace(models.Model):
     class Category(models.TextChoices):
@@ -13,7 +38,7 @@ class KitchenSpace(models.Model):
         CLOUD = "CLOUD", "Cloud kitchens"
         INDUSTRIAL = "INDUSTRIAL", "Industrial kitchens"
 
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="kitchen_spaces", db_index=True)
+    owner = models.ForeignKey("kitchen.KitchenUser", on_delete=models.CASCADE, related_name="kitchen_spaces", db_index=True)
     name = models.CharField(max_length=180)
     slug = models.SlugField(max_length=200, blank=True)
     category = models.CharField(max_length=20, choices=Category.choices, default=Category.COMMERCIAL, db_index=True)
@@ -102,7 +127,7 @@ class KitchenBooking(models.Model):
         CANCELLED = "CANCELLED", "Cancelled"
         COMPLETED = "COMPLETED", "Completed"
 
-    client = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="kitchen_bookings", db_index=True)
+    client = models.ForeignKey("kitchen.KitchenUser", on_delete=models.CASCADE, related_name="kitchen_bookings", db_index=True)
     kitchen = models.ForeignKey(KitchenSpace, on_delete=models.PROTECT, related_name="bookings", db_index=True)
     starts_at = models.DateTimeField(db_index=True)
     ends_at = models.DateTimeField()
@@ -149,7 +174,7 @@ class KitchenBooking(models.Model):
 
 class KitchenReview(models.Model):
     kitchen = models.ForeignKey(KitchenSpace, on_delete=models.CASCADE, related_name="reviews")
-    client = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="kitchen_reviews")
+    client = models.ForeignKey("kitchen.KitchenUser", on_delete=models.CASCADE, related_name="kitchen_reviews")
     owner_reply = models.TextField(blank=True)
     booking = models.ForeignKey(KitchenBooking, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviews")
     rating = models.PositiveSmallIntegerField(choices=[(i, str(i)) for i in range(1, 6)], db_index=True)
@@ -172,10 +197,40 @@ class KitchenReview(models.Model):
 
 
 class KitchenFavorite(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="kitchen_favorites")
+    user = models.ForeignKey("kitchen.KitchenUser", on_delete=models.CASCADE, related_name="kitchen_favorites")
     kitchen = models.ForeignKey(KitchenSpace, on_delete=models.CASCADE, related_name="favorites")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "kitchen"], name="unique_kitchen_favorite")]
         ordering = ("-created_at",)
+
+
+class KitchenNotification(models.Model):
+    user = models.ForeignKey("kitchen.KitchenUser", on_delete=models.CASCADE, related_name="notifications", db_index=True)
+    message = models.CharField(max_length=240)
+    link = models.CharField(max_length=200, blank=True)
+    is_read = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+
+class KitchenPasswordResetOTP(models.Model):
+    user = models.ForeignKey("kitchen.KitchenUser", on_delete=models.CASCADE, related_name="password_reset_otps")
+    email = models.EmailField()
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveIntegerField(default=0)
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    MAX_ATTEMPTS = 5
+
+    def is_expired(self):
+        from django.utils import timezone
+        return timezone.now() >= self.expires_at
+
+
+from .food_models import *

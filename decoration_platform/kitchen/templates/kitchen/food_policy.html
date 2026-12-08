@@ -1,0 +1,6 @@
+{% extends "kitchen/food_base.html" %}
+{% block title %}{{ title }} · IMMA'S EXOTIC KITCHEN{% endblock %}
+{% block robots %}index, follow{% endblock %}
+{% block content %}<div class="food-page-head"><p class="eyebrow">IMMA'S EXOTIC KITCHEN</p><h1>{{ title }}</h1></div><section class="card kitchen-auth-form kitchen-dash-section"><div class="food-policy-body">{{ body|linebreaksbr }}</div><p class="small muted mt-lg">Policy published by kitchen administration. Applicable legal + food-safety requirements aren't replaced by this text; nothing has been invented.</p><nav class="kitchen-dash__meta mt-lg" aria-label="Other policies"><a href="{% url 'kitchen:privacy_policy' %}">Privacy</a><a href="{% url 'kitchen:terms_conditions' %}">Terms</a><a href="{% url 'kitchen:refund_policy' %}">Refunds</a><a href="{% url 'kitchen:delivery_policy' %}">Delivery</a><a href="{% url 'kitchen:cancellation_policy' %}">Cancellation</a><a href="{% url 'kitchen:cookie_policy' %}">Cookies</a></nav></section>{% endblock %}
+{% block portal %}kitchen-client{% endblock %}
+

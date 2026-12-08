@@ -1,0 +1,6 @@
+{% extends "kitchen/food_base.html" %}
+{% load core_extras %}
+{% block title %}Order Confirmation · {{ order.order_number }}{% endblock %}
+{% block content %}<section class="food-order-confirmation"><p class="eyebrow">Order received</p><h1>Order Confirmation</h1><p class="lead">Order <strong>{{ order.order_number }}</strong> was placed. Current status: <span class="badge ok">{{ order.get_status_display }}</span></p><p>Payment method {{ order.get_payment_method_display }}; payment status <strong>{{ order.get_payment_status_display }}</strong>. No payment success is inferred. Kitchen will review + respond.</p><div class="row"><a class="btn btn-brand" href="{% url 'kitchen:order_detail' order.order_number %}">Track this order</a><a class="btn btn-ghost" href="{% url 'kitchen:order_receipt' order.order_number %}">Receipt</a><a class="btn btn-ghost" href="{% url 'kitchen:menu' %}">Continue shopping</a></div><ul>{% for item in order.items.all %}<li>{{ item.quantity }} × {{ item.meal_name }} — {{ item.line_total|money }}</li>{% endfor %}</ul></section>{% endblock %}
+{% block portal %}kitchen-client{% endblock %}
+

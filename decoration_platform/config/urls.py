@@ -1,4 +1,4 @@
-﻿from django.conf import settings
+from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.sitemaps.views import sitemap
@@ -20,7 +20,7 @@ urlpatterns = [
     path("admin-panel/", include("admin_portal.urls")),  # ADMIN dashboard
     path("chatbot/", include("chatbot.urls")),
     path("messages/", include("messaging.urls")),
-    path("imma-exortic-kitchen/", include("kitchen.urls")),        # CHATBOT api + management
+    path("imma-exotic-kitchen/", include("kitchen.urls")),        # CHATBOT api + management
     path("services/", include("catalog.urls")),       # public services & gallery
     path("", include("core.urls")),                   # public home, about, contact, reviews
 ]

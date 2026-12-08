@@ -1,0 +1,6 @@
+{% extends "kitchen/kitchen_client_base.html" %}
+{% block page_eyebrow %}CUSTOMER SUPPORT{% endblock %}
+{% block page_title %}Order help + complaints{% endblock %}
+{% block content %}<div class="kitchen-dash-columns kitchen-dash-columns--wide-side"><section class="card"><h2>Submit a request</h2><p>Report missing + incorrect meals, order issues, delivery problems, request assistance, complaints + general inquiries. Include order number where possible.</p><form method="post" class="signup-form" novalidate>{% csrf_token %}{% include "partials/form_fields.html" with form=form %}<button type="submit" class="btn btn-brand">Submit customer support request</button></form></section><aside class="card"><h2>Faster help</h2><a class="btn btn-soft btn-block" href="{% url 'kitchen:order_tracking' %}">View + track orders</a><a class="btn btn-soft btn-block mt-sm" href="{% url 'kitchen:client_orders' %}">Order details + receipts</a><a class="btn btn-soft btn-block mt-sm" href="{% url 'kitchen:faq' %}">FAQs</a><p class="small muted mt-lg">Replies appear here in-app when kitchen responds + in kitchen notifications. No WhatsApp + SMS + real-time support unless separately enabled. Kitchen-listed contact can provide additional routes.</p></aside></div>{% endblock %}
+{% block portal %}kitchen-client{% endblock %}
+

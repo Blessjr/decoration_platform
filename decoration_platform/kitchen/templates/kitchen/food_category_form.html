@@ -1,0 +1,6 @@
+{% extends "kitchen/kitchen_owner_base.html" %}
+{% block page_eyebrow %}FOOD CATEGORY{% endblock %}
+{% block page_title %}Edit category{% endblock %}
+{% block content %}<section class="card kitchen-auth-form kitchen-dash-section"><form method="post" enctype="multipart/form-data" class="signup-form">{% csrf_token %}{% include "partials/form_fields.html" with form=form %}<button type="submit" class="btn btn-brand">Save category</button></form></section>{% endblock %}
+{% block portal %}kitchen-owner{% endblock %}
+

@@ -1,4 +1,4 @@
-﻿/* Site JS: accessible mobile nav + dashboard sidebar toggles, destructive-action confirm,
+/* Site JS: accessible mobile nav + dashboard sidebar toggles, destructive-action confirm,
    sticky-chrome state and reduced-motion-safe scroll reveals.
    - aria-expanded kept in sync
    - Escape closes open menus and returns focus

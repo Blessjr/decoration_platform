@@ -1,0 +1,6 @@
+{% extends "kitchen/kitchen_owner_base.html" %}
+{% block page_eyebrow %}INVENTORY · STOCK MOVEMENTS{% endblock %}
+{% block page_title %}Stock + ingredient history{% endblock %}
+{% block content %}<section class="card kitchen-dash-section"><div class="table-wrap"><table class="kitchen-dash__table"><caption class="visually-hidden">Inventory stock movements</caption><thead><tr><th scope="col">Date</th><th scope="col">Ingredient</th><th scope="col">Type</th><th scope="col">Quantity</th><th scope="col">Supplier</th><th scope="col">Recorded by</th><th scope="col">Note</th></tr></thead><tbody>{% for movement in movements %}<tr><td>{{ movement.created_at|date:"M d, Y g:i A" }}</td><td>{{ movement.ingredient.name }} {{ movement.ingredient.unit }}</td><td>{{ movement.get_kind_display }}</td><td>{{ movement.quantity }}</td><td>{{ movement.supplier.name|default:"—" }}</td><td>{{ movement.created_by.display_name|default:"—" }}</td><td>{{ movement.note }}</td></tr>{% empty %}<tr><td colspan="7" class="empty">No stock movements.</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+{% block portal %}kitchen-owner{% endblock %}
+

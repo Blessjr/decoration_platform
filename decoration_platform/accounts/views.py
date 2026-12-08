@@ -35,6 +35,8 @@ def register_view(request):
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
+        from kitchen.sync import sync_to_kitchen
+        sync_to_kitchen(user, source="decoration")
         login(request, user)
         messages.success(request, "Welcome! Your account has been created.")
         return redirect("accounts:dashboard")
@@ -51,7 +53,9 @@ def dashboard_redirect(request):
 def profile(request):
     form = ProfileForm(request.POST or None, request.FILES or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        user = form.save()
+        from kitchen.sync import sync_to_kitchen
+        sync_to_kitchen(user, source="decoration")
         messages.success(request, "Profile updated.")
         return redirect("accounts:profile")
     role = request.user.effective_role.lower()
@@ -125,6 +129,8 @@ def password_reset_verify(request):
         else:
             user.set_password(form.cleaned_data["new_password1"])
             user.save(update_fields=["password"])
+            from kitchen.sync import sync_to_kitchen
+            sync_to_kitchen(user, source="decoration")
             PasswordResetOTP.objects.filter(pk=otp.pk).update(used=True)
             request.session.pop("password_reset_email", None)
             try:

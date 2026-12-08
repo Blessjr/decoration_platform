@@ -1,0 +1,14 @@
+{% load core_extras %}
+<article class="food-card kitchen-dash-feature">
+  <a class="food-card__media" href="{% url 'kitchen:food_detail' meal.slug %}">
+    {% if meal.image %}<img src="{{ meal.image.url }}" alt="{{ meal.name }}" loading="lazy" width="640" height="420">{% else %}<span class="food-card__placeholder" aria-hidden="true">{{ meal.name|slice:":1"|upper }}</span><span class="visually-hidden">No photograph supplied</span>{% endif %}
+  </a>
+  <div class="food-card__body">
+    <p class="kitchen-dash__eyebrow">{{ meal.category.name }}</p>
+    <h3><a href="{% url 'kitchen:food_detail' meal.slug %}">{{ meal.name }}</a></h3>
+    <p>{{ meal.short_description|default:meal.description|truncatechars:130 }}</p>
+    <div class="kitchen-dash__meta"><span>Prep {{ meal.preparation_minutes }} min</span>{% if meal.portion_size %}<span>{{ meal.portion_size }}</span>{% endif %}</div>
+    <div class="food-card__footer"><strong>{{ meal.current_price|money }}</strong>{% if meal.has_promotion %}<del class="muted">{{ meal.price|money }}</del><span class="badge ok">Special</span>{% endif %}<span class="badge {% if meal.orderable %}ok{% else %}warn{% endif %}">{% if meal.is_sold_out %}Sold out{% elif meal.is_available %}Available{% else %}Unavailable{% endif %}</span></div>
+    <a class="btn btn-brand btn-sm btn-block" href="{% url 'kitchen:food_detail' meal.slug %}">Choose meal</a>
+  </div>
+</article>

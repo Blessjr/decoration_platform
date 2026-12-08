@@ -1,4 +1,4 @@
-﻿import re
+import re
 
 from django.core import mail
 from django.test import TestCase, override_settings

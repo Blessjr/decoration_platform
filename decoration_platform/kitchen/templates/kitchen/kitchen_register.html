@@ -1,0 +1,11 @@
+{% extends "kitchen/food_base.html" %}
+{% block title %}Create kitchen account · IMMA'S EXOTIC KITCHEN{% endblock %}
+{% block robots %}noindex{% endblock %}
+{% block body %}
+<div class="container kitchen-auth-page food-auth-page">
+  <section class="kitchen-auth-card kitchen-auth-card--register food-auth-card">
+    <div class="kitchen-auth-intro"><p class="eyebrow">IMMA'S EXOTIC KITCHEN</p><h1>Order meals. Manage your kitchen.</h1><p>Create a customer account, or register as kitchen owner / professional cook. Administrator roles are assigned securely; registration never elevates permissions.</p><ul><li>Browse + customize meals + order delivery / pickup</li><li>Owners publish meals + manage orders + kitchen operations</li><li>Saved addresses, favourites + verified reviews</li><li>Same verified credentials can sync with Imma’s Decor when uncontested</li></ul></div>
+    <div class="kitchen-auth-form signup-card"><form method="post" class="signup-form" novalidate>{% csrf_token %}{% include "partials/form_fields.html" with form=form %}<button type="submit" class="btn btn-brand btn-block signup-submit">Create kitchen account <span aria-hidden="true">→</span></button></form><p class="signup-footer">Already have an account? <a href="{% url 'kitchen:kitchen_login' %}">Log in</a></p><p class="small muted">You’ll agree to <a href="{% url 'kitchen:terms_conditions' %}">terms</a>, <a href="{% url 'kitchen:delivery_policy' %}">delivery</a>, <a href="{% url 'kitchen:cancellation_policy' %}">cancellation</a> + <a href="{% url 'kitchen:privacy_policy' %}">privacy</a> policies. No invented policy text.</p></div>
+  </section>
+</div>
+{% endblock %}

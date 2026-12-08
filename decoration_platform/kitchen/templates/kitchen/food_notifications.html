@@ -1,0 +1,7 @@
+{% extends "kitchen/kitchen_client_base.html" %}
+{% block page_eyebrow %}CUSTOMER · KITCHEN NOTIFICATIONS{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block topbar_actions %}<form method="post" action="{% url 'kitchen:notifications_read_all' %}">{% csrf_token %}<button type="submit" class="btn btn-ghost btn-sm">Mark all read</button></form>{% endblock %}
+{% block content %}<section class="card kitchen-dash-section">{% for n in notifications %}<article class="kitchen-dash__review {% if n.is_read %}muted{% endif %}"><div class="kitchen-dash__meta"><span class="badge {% if n.is_read %}muted{% else %}warn{% endif %}">{% if n.is_read %}Read{% else %}New{% endif %}</span><span>{{ n.created_at|date:"M d, Y g:i A" }}</span><span>{{ n.created_at|timesince }} ago</span></div>{% if n.link %}<a href="{{ n.link }}"><strong>{{ n.message }}</strong></a>{% else %}<strong>{{ n.message }}</strong>{% endif %}<div class="row mt-sm"><form method="post" action="{% url 'kitchen:notification_read' n.pk %}">{% csrf_token %}<button class="btn btn-soft btn-sm" type="submit">Mark read</button></form></div></article>{% empty %}<div class="empty">No kitchen notifications.</div>{% endfor %}</section><p class="small muted">Order confirmation, payment records, acceptance, preparation, ready, dispatch + completion + cancellation + support + account in-app notifications. SMS + WhatsApp + promotional + real-time delivery aren't enabled; email only where separately configured.</p>{% endblock %}
+{% block portal %}kitchen-client{% endblock %}
+

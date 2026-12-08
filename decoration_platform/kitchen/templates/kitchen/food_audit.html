@@ -1,0 +1,6 @@
+{% extends "kitchen/kitchen_admin_base.html" %}
+{% block page_eyebrow %}ADMIN · AUDIT + MONITORING{% endblock %}
+{% block page_title %}Kitchen audit log{% endblock %}
+{% block content %}<section class="card kitchen-dash-section">{% for event in events %}<article class="kitchen-dash__review"><strong>{{ event.action }}</strong><p class="small muted">{{ event.object_type }} {{ event.object_id }} · {{ event.actor.display_name|default:"System" }}</p><p>{{ event.summary }}</p><span class="small muted">{{ event.created_at|date:"M d, Y g:i A" }}</span></article>{% empty %}<div class="empty">No kitchen audit events. Shared platform audit requires separate shared administration + isn't silently read cross-database.</div>{% endfor %}</section>{% endblock %}
+{% block portal %}kitchen-admin{% endblock %}
+

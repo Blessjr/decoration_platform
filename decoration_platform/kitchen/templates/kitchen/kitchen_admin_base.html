@@ -1,12 +1,24 @@
-﻿{% extends "dashboard_base.html" %}
+{% extends "kitchen/kitchen_dashboard_base.html" %}
 {% block portal %}kitchen-admin{% endblock %}
-{% block role_label %}Kitchen admin{% endblock %}
+{% block role_label %}Kitchen administrator{% endblock %}
 {% block nav %}
-  <a href="{% url 'kitchen:admin_dashboard' %}" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">▦</span> Overview</a>
-  <a href="{% url 'admin_portal:user_list' %}"><span aria-hidden="true">👥</span> Users &amp; roles</a>
-  <a href="{% url 'kitchen:owner_kitchens' %}"><span aria-hidden="true">🍲</span> Kitchen listings</a>
-  <a href="{% url 'kitchen:owner_bookings' %}"><span aria-hidden="true">📅</span> All reservations</a>
-  <a href="{% url 'kitchen:owner_reviews' %}"><span aria-hidden="true">★</span> Reviews</a>
-  <a href="{% url 'admin_portal:audit_log' %}"><span aria-hidden="true">🛡</span> Audit log</a>
-  <a href="{% url 'admin_portal:dashboard' %}"><span aria-hidden="true">🏠</span> Platform admin</a>
+  <a href="{% url 'kitchen:admin_dashboard' %}" {% if active == 'dashboard' %}class="active" aria-current="page"{% endif %}>Overview</a>
+  <a href="{% url 'kitchen:admin_users' %}">Users + staff + roles</a>
+  <a href="{% url 'kitchen:admin_permissions' %}">Permissions</a>
+  <a href="{% url 'kitchen:admin_meals' %}">Food menu + availability</a>
+  <a href="{% url 'kitchen:owner_categories' %}">Food categories</a>
+  <a href="{% url 'kitchen:admin_orders' %}">All orders</a>
+  <a href="{% url 'kitchen:owner_delivery' %}">Delivery</a>
+  <a href="{% url 'kitchen:owner_clients' %}">Customers + complaints</a>
+  <a href="{% url 'kitchen:owner_support' %}">Customer support</a>
+  <a href="{% url 'kitchen:admin_reviews' %}">Reviews + moderation</a>
+  <a href="{% url 'kitchen:admin_promotions' %}">Promotions + marketing</a>
+  <a href="{% url 'kitchen:admin_content' %}">Website content + policies</a>
+  <a href="{% url 'kitchen:owner_gallery_manage' %}">Food gallery</a>
+  <a href="{% url 'kitchen:admin_settings' %}">Business settings</a>
+  <a href="{% url 'kitchen:admin_reports' %}">Reports + analytics</a>
+  <a href="{% url 'kitchen:owner_inventory' %}">Inventory</a>
+  <a href="{% url 'kitchen:audit_log' %}">Audit log</a>
+  <a href="{% url 'kitchen:admin_system' %}">Security + system + backups</a>
+  <a href="{% url 'kitchen:landing' %}">Kitchen home</a>
 {% endblock %}

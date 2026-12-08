@@ -1,0 +1,6 @@
+{% extends "kitchen/food_base.html" %}
+{% block title %}{{ kitchen_category.name }} · IMMA'S EXOTIC KITCHEN{% endblock %}
+{% block meta_description %}{{ kitchen_category.description|default:kitchen_category.name|truncatechars:155 }}{% endblock %}
+{% block content %}<div class="food-page-head"><a href="{% url 'kitchen:menu' %}">← Our Menu</a><h1>{{ kitchen_category.name }}</h1><p>{{ kitchen_category.description }}</p></div>{% if kitchen_category.image %}<img class="food-category-hero-image" src="{{ kitchen_category.image.url }}" alt="{{ kitchen_category.name }}" width="1200" height="480">{% endif %}<div class="food-grid">{% for meal in meals %}{% include "kitchen/_food_card.html" with meal=meal %}{% empty %}<div class="empty card col-full">No orderable + published meals in this category yet.</div>{% endfor %}</div>{% endblock %}
+{% block portal %}kitchen-client{% endblock %}
+

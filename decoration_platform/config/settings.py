@@ -126,6 +126,7 @@ TEMPLATES = [{
             "django.contrib.auth.context_processors.auth",
             "django.contrib.messages.context_processors.messages",
             "core.context_processors.site",
+            "kitchen.context_processors.kitchen",
         ],
     },
 }]
@@ -137,8 +138,14 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
-    }
+    },
+    "kitchen": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "kitchen_db.sqlite3",
+    },
 }
+
+DATABASE_ROUTERS = ["kitchen.router.KitchenRouter"]
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [

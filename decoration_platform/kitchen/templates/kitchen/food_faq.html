@@ -1,0 +1,5 @@
+{% extends "kitchen/food_base.html" %}
+{% block title %}FAQs · IMMA'S EXOTIC KITCHEN{% endblock %}
+{% block content %}<div class="food-page-head"><p class="eyebrow">Food ordering help</p><h1>Frequently Asked Questions</h1></div><div class="food-faq card">{% for faq in faqs %}<details><summary>{{ faq.question }}</summary><p>{{ faq.answer|linebreaksbr }}</p></details>{% empty %}<div class="empty">No FAQs published. Contact kitchen + check meal-specific allergy + delivery details before ordering.</div>{% endfor %}</div><section class="card kitchen-dash-section"><h2>Customer support</h2><p>Submit complaints, missing + incorrect orders, delivery problems, order assistance + general inquiries.</p><a class="btn btn-brand" href="{% url 'kitchen:food_support' %}">Customer support</a><a class="btn btn-ghost" href="{% url 'kitchen:contact' %}">Contact Us</a></section>{% endblock %}
+{% block portal %}kitchen-client{% endblock %}
+
