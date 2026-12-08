@@ -35,7 +35,7 @@ def is_owner(user):
 def notify(user, message, link="", notification_type="ORDER"):
     if user is None:
         return None
-    return KitchenNotification.objects.using("kitchen").create(user=user, message=message[:240], link=link[:200])
+    return KitchenNotification.objects.create(user=user, message=message[:240], link=link[:200])
 
 
 def notify_order(order, message, link=None):
@@ -44,8 +44,8 @@ def notify_order(order, message, link=None):
         notify(order.customer, message, link)
     staff = []
     try:
-        from .models import KitchenUser
-        staff = list(KitchenUser.objects.using("kitchen").filter(is_active=True, role__in=["OWNER", "ADMIN"]))
+        from accounts.models import User as KitchenUser
+        staff = list(KitchenUser.objects.filter(is_active=True, role__in=["OWNER", "ADMIN"]))
     except Exception:
         staff = []
     for member in staff:
@@ -98,7 +98,7 @@ def cart_lines(request):
         except (TypeError, ValueError):
             session_changed = True
             continue
-        meal = FoodItem.objects.using("kitchen").filter(pk=meal_id).select_related("category").prefetch_related("extras", "variations").first()
+        meal = FoodItem.objects.filter(pk=meal_id).select_related("category").prefetch_related("extras", "variations").first()
         if meal is None or not meal.orderable:
             session_changed = True
             continue
@@ -160,7 +160,7 @@ def find_discount(code, subtotal, discount_code=""):
     code = (code or "").strip()
     if not code:
         return None, ZERO
-    discount = Discount.objects.using("kitchen").filter(code__iexact=code).first()
+    discount = Discount.objects.filter(code__iexact=code).first()
     if discount is None or not discount.is_usable(subtotal):
         return None, ZERO
     if discount.kind == Discount.Kind.PERCENTAGE:
@@ -190,7 +190,7 @@ def cart_totals(request, discount_code="", order_type="DELIVERY", delivery_zone_
         from .food_models import DeliveryZone
         if delivery_zone_id:
             try:
-                delivery_zone = DeliveryZone.objects.using("kitchen").filter(pk=int(delivery_zone_id), is_active=True).first()
+                delivery_zone = DeliveryZone.objects.filter(pk=int(delivery_zone_id), is_active=True).first()
             except (TypeError, ValueError):
                 delivery_zone = None
         if delivery_zone is not None:
@@ -228,8 +228,8 @@ def change_order_status(order, status, user=None, note="", payment_status=None, 
         order.payment_status = payment_status
     if status in (Order.Status.CANCELLED, Order.Status.REJECTED):
         order.cancellation_reason = note or order.cancellation_reason
-    order.save(using="kitchen", update_fields=(save_fields or ["status", "payment_status", "cancellation_reason", "updated_at"]))
-    OrderStatusHistory.objects.using("kitchen").create(order=order, status=status, note=note, changed_by=user)
+    order.save( update_fields=(save_fields or ["status", "payment_status", "cancellation_reason", "updated_at"]))
+    OrderStatusHistory.objects.create(order=order, status=status, note=note, changed_by=user)
     label = order.get_status_display()
     notify_order(order, f"Order {order.order_number}: {label}. {note}".strip(), reverse("kitchen:order_detail", args=[order.order_number]))
     return order
@@ -237,13 +237,13 @@ def change_order_status(order, status, user=None, note="", payment_status=None, 
 
 def create_order_records(order, lines, user=None, note=""):
     from .food_models import Order, OrderItem
-    with transaction.atomic(using="kitchen"):
-        order.save(using="kitchen")
+    with transaction.atomic(using="default"):
+        order.save()
         if not order.order_number:
             order.order_number = f"IMK{order.pk:06d}"
-            order.save(using="kitchen", update_fields=["order_number", "updated_at"])
+            order.save( update_fields=["order_number", "updated_at"])
         for line in lines:
-            OrderItem.objects.using("kitchen").create(
+            OrderItem.objects.create(
                 order=order,
                 meal=line["meal"],
                 meal_name=line["meal_name"],
@@ -254,5 +254,5 @@ def create_order_records(order, lines, user=None, note=""):
                 instructions=line["instructions"],
                 line_total=money(line["line_total"]),
             )
-        OrderStatusHistory.objects.using("kitchen").create(order=order, status=order.status, note=note or "Order placed", changed_by=user)
+        OrderStatusHistory.objects.create(order=order, status=order.status, note=note or "Order placed", changed_by=user)
     return order

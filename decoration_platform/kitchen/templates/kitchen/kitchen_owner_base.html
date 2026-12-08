@@ -8,6 +8,7 @@
   <a href="{% url 'kitchen:owner_orders' %}" {% if active == 'orders' %}class="active" aria-current="page"{% endif %}>Orders</a>
   <a href="{% url 'kitchen:owner_orders' %}">Kitchen operations</a>
   <a href="{% url 'kitchen:owner_delivery' %}">Delivery management</a>
+  <a href="{% url 'kitchen:owner_delivery_zones' %}">Delivery zones + fees</a>
   <a href="{% url 'kitchen:owner_orders' %}?status=DISPATCHED">Dispatch</a>
   <a href="{% url 'kitchen:owner_clients' %}" {% if active == 'clients' %}class="active" aria-current="page"{% endif %}>Customers</a>
   <a href="{% url 'kitchen:owner_reviews' %}" {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}>Reviews</a>

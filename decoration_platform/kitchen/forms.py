@@ -12,7 +12,7 @@ class KitchenRegisterForm(UserCreationForm):
     agree_terms = forms.BooleanField(required=True, label="I agree to kitchen ordering terms, cancellation, delivery + privacy policies")
 
     class Meta:
-        from .models import KitchenUser
+        from accounts.models import User as KitchenUser
         model = KitchenUser
         fields = ("username", "first_name", "last_name", "email", "phone", "password1", "password2")
         widgets = {"username": forms.TextInput(attrs={"autocomplete": "username"})}
@@ -30,7 +30,7 @@ class KitchenRegisterForm(UserCreationForm):
         user.is_staff = False
         user.is_superuser = False
         if commit:
-            user.save(using="kitchen")
+            user.save()
         return user
 
 

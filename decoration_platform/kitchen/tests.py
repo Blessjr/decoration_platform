@@ -16,20 +16,20 @@ from .food_models import (
     Payment,
     Refund,
 )
-from .models import KitchenUser
+from accounts.models import User as KitchenUser
 
 
 class KitchenFoodOrderingTests(TestCase):
-    databases = {"default", "kitchen"}
+    databases = {"default"}
     password = "x12345678!"
 
     def setUp(self):
-        self.customer = KitchenUser.objects.db_manager("kitchen").create_user("foodcustomer", password=self.password, role="CLIENT", email="customer@x.com", first_name="Food", last_name="Customer")
-        self.owner = KitchenUser.objects.db_manager("kitchen").create_user("kitchenowner", password=self.password, role="OWNER", email="owner@x.com", first_name="Kitchen", last_name="Owner")
-        self.admin = KitchenUser.objects.db_manager("kitchen").create_user("kitchenadmin", password=self.password, role="ADMIN", is_superuser=True, email="admin@x.com")
-        self.category = FoodCategory.objects.using("kitchen").create(name="African Cuisine", description="Professional kitchen-published meals")
-        self.meal = FoodItem.objects.using("kitchen").create(category=self.category, name="Exotic Chicken", slug="exotic-chicken", short_description="Professionally prepared chicken", description="Owner-written meal description", ingredients="Chicken + recorded spices", allergens="No allergen check supplied", price=Decimal("25.00"), preparation_minutes=30, portion_size="One serving", is_available=True, is_featured=True)
-        self.zone = DeliveryZone.objects.using("kitchen").create(name="City delivery", fee=Decimal("5.00"), minimum_order=Decimal("0.00"), is_active=True)
+        self.customer = KitchenUser.objects.db_manager("default").create_user("foodcustomer", password=self.password, role="CLIENT", email="customer@x.com", first_name="Food", last_name="Customer")
+        self.owner = KitchenUser.objects.db_manager("default").create_user("kitchenowner", password=self.password, role="OWNER", email="owner@x.com", first_name="Kitchen", last_name="Owner")
+        self.admin = KitchenUser.objects.db_manager("default").create_user("kitchenadmin", password=self.password, role="ADMIN", is_superuser=True, email="admin@x.com")
+        self.category = FoodCategory.objects.create(name="African Cuisine", description="Professional kitchen-published meals")
+        self.meal = FoodItem.objects.create(category=self.category, name="Exotic Chicken", slug="exotic-chicken", short_description="Professionally prepared chicken", description="Owner-written meal description", ingredients="Chicken + recorded spices", allergens="No allergen check supplied", price=Decimal("25.00"), preparation_minutes=30, portion_size="One serving", is_available=True, is_featured=True)
+        self.zone = DeliveryZone.objects.create(name="City delivery", fee=Decimal("5.00"), minimum_order=Decimal("0.00"), is_active=True)
 
     def klogin(self, user):
         self.client.post(reverse("kitchen:kitchen_login"), {"username": user.username, "password": self.password})
@@ -39,11 +39,11 @@ class KitchenFoodOrderingTests(TestCase):
 
     def test_public_food_home_menu_detail_category_and_no_invented_claims(self):
         response = self.client.get(reverse("kitchen:landing"))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "IMMA'S EXOTIC KITCHEN")
-        self.assertContains(response, "Online food ordering + delivery")
-        self.assertNotContains(response, "kitchen rental")
-        self.assertNotContains(response, "chef booking")
+        self.assertRedirects(response, reverse("core:home"), fetch_redirect_response=False)
+        home = self.client.get(reverse("core:home"))
+        self.assertContains(home, "Imma's Exotic Kitchen")
+        self.assertNotContains(home, "kitchen rental")
+        self.assertNotContains(home, "chef booking")
         self.client.get(reverse("kitchen:menu"), {"q": "Chicken"})
         menu = self.client.get(reverse("kitchen:menu"), {"q": "Chicken"})
         self.assertContains(menu, self.meal.name)
@@ -76,7 +76,7 @@ class KitchenFoodOrderingTests(TestCase):
         })
         # Invalid choice must not provision an admin; no account is created.
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(KitchenUser.objects.using("kitchen").filter(username="newfoodcustomer").exists())
+        self.assertFalse(KitchenUser.objects.filter(username="newfoodcustomer").exists())
 
     def test_cart_checkout_order_payment_invoice_receipt_tracking_and_reorder(self):
         self.klogin(self.customer)
@@ -90,7 +90,7 @@ class KitchenFoodOrderingTests(TestCase):
             "payment_method": "PAY_ON_PICKUP", "accept_terms": "on", "scheduled_for": "", "discount_code": "", "saved_address": "", "save_address": "",
         })
         self.assertEqual(checkout.status_code, 302, checkout.context["form"].errors if checkout.context else checkout.content)
-        order = Order.objects.using("kitchen").get(customer=self.customer)
+        order = Order.objects.get(customer=self.customer)
         self.assertEqual(order.total, Decimal("50.00"))
         self.assertEqual(order.status, Order.Status.PENDING)
         self.assertEqual(order.payment_status, Order.PaymentStatus.UNPAID)
@@ -98,9 +98,9 @@ class KitchenFoodOrderingTests(TestCase):
         item = order.items.get()
         self.assertEqual(item.quantity, 2)
         self.assertEqual(item.customization["allergy_notes"], "Peanut allergy")
-        payment = Payment.objects.using("kitchen").get(order=order)
+        payment = Payment.objects.get(order=order)
         self.assertEqual(payment.status, Payment.Status.UNPAID)
-        invoice = Invoice.objects.using("kitchen").get(order=order)
+        invoice = Invoice.objects.get(order=order)
         self.assertTrue(invoice.invoice_number)
         confirmation = self.client.get(reverse("kitchen:order_confirmation", args=[order.order_number]))
         self.assertContains(confirmation, order.order_number)
@@ -123,36 +123,36 @@ class KitchenFoodOrderingTests(TestCase):
         self.klogin(self.customer)
         self.client.post(reverse("kitchen:cart_add", args=[self.meal.slug]), {"quantity": "1"})
         self.client.post(reverse("kitchen:checkout"), {"customer_name": "Food Customer", "order_type": "PICKUP", "payment_method": "PAY_ON_PICKUP", "accept_terms": "on", "customer_email": "customer@x.com", "customer_phone": "", "scheduled_for": "", "discount_code": "", "saved_address": "", "save_address": ""})
-        order = Order.objects.using("kitchen").get(customer=self.customer)
+        order = Order.objects.get(customer=self.customer)
         self.klogout(); self.klogin(self.owner)
         for action in ["accept", "preparing", "ready", "complete"]:
             response = self.client.post(reverse("kitchen:owner_order_action", args=[order.order_number, action]), {"owner_response": ""})
             self.assertEqual(response.status_code, 302)
-        order.refresh_from_db(using="kitchen")
+        order.refresh_from_db(using="default")
         self.assertEqual(order.status, Order.Status.COMPLETED)
         self.client.post(reverse("kitchen:owner_order_payment", args=[order.order_number, "paid"]), {"reference": "offline-check"})
-        order.refresh_from_db(using="kitchen"); self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
-        payment = Payment.objects.using("kitchen").filter(order=order).order_by("-created_at").first(); self.assertEqual(payment.status, Payment.Status.PAID)
+        order.refresh_from_db(using="default"); self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+        payment = Payment.objects.filter(order=order).order_by("-created_at").first(); self.assertEqual(payment.status, Payment.Status.PAID)
         self.client.post(reverse("kitchen:owner_order_refund", args=[order.order_number]), {"amount": "5.00", "reason": "Partial offline refund record", "status": "REQUESTED"})
-        self.assertEqual(Refund.objects.using("kitchen").filter(order=order).count(), 1)
+        self.assertEqual(Refund.objects.filter(order=order).count(), 1)
         self.klogout(); self.klogin(self.customer)
         reviewed = self.client.post(reverse("kitchen:review_create", args=[self.meal.slug]), {"order_number": order.order_number, "rating": "5", "comment": "Excellent verified meal", "delivery_rating": "4"})
         self.assertEqual(reviewed.status_code, 302)
-        review = FoodReview.objects.using("kitchen").get(meal=self.meal, customer=self.customer, order=order)
+        review = FoodReview.objects.get(meal=self.meal, customer=self.customer, order=order)
         self.assertTrue(review.is_verified_purchase)
         self.klogout(); self.klogin(self.owner)
         self.client.post(reverse("kitchen:owner_review_reply", args=[review.pk]), {"owner_reply": "Thank you"})
         self.client.post(reverse("kitchen:owner_review_toggle", args=[review.pk, "visible"]), {})
-        review.refresh_from_db(using="kitchen"); self.assertEqual(review.owner_reply, "Thank you"); self.assertFalse(review.is_visible)
+        review.refresh_from_db(using="default"); self.assertEqual(review.owner_reply, "Thank you"); self.assertFalse(review.is_visible)
 
     def test_owner_meal_category_and_order_management_pages(self):
         self.klogin(self.owner)
         created = self.client.post(reverse("kitchen:owner_meal_create"), {"name": "New Meal", "category": str(self.category.pk), "short_description": "New", "description": "Owner-published", "ingredients": "", "allergens": "", "dietary_preferences": "", "price": "15.00", "promotional_price": "", "preparation_minutes": "20", "portion_size": "", "spice_levels": "mild", "scheduled_days": "", "is_available": "on"})
         self.assertEqual(created.status_code, 302, created.context["form"].errors if created.context else created.content)
-        self.assertTrue(FoodItem.objects.using("kitchen").filter(name="New Meal").exists())
-        meal = FoodItem.objects.using("kitchen").get(name="New Meal")
+        self.assertTrue(FoodItem.objects.filter(name="New Meal").exists())
+        meal = FoodItem.objects.get(name="New Meal")
         self.client.post(reverse("kitchen:owner_meal_toggle", args=[meal.pk, "sold_out"]), {})
-        meal.refresh_from_db(using="kitchen"); self.assertTrue(meal.is_sold_out)
+        meal.refresh_from_db(using="default"); self.assertTrue(meal.is_sold_out)
         self.assertEqual(self.client.get(reverse("kitchen:owner_meals")).status_code, 200)
         self.assertEqual(self.client.get(reverse("kitchen:owner_categories")).status_code, 200)
         self.assertEqual(self.client.get(reverse("kitchen:owner_orders")).status_code, 200)
@@ -171,7 +171,7 @@ class KitchenFoodOrderingTests(TestCase):
         self.assertEqual(report["Content-Type"], "text/csv; charset=utf-8")
         create = self.client.post(reverse("kitchen:admin_user_create"), {"username": "admincreated", "email": "created@x.com", "role": "OWNER", "password": self.password})
         self.assertEqual(create.status_code, 302)
-        created = KitchenUser.objects.using("kitchen").get(username="admincreated"); self.assertEqual(created.role, "OWNER"); self.assertTrue(created.check_password(self.password))
+        created = KitchenUser.objects.get(username="admincreated"); self.assertEqual(created.role, "OWNER"); self.assertTrue(created.check_password(self.password))
 
     def test_dashboard_permissions_and_no_kitchen_rental_or_booking_routes(self):
         self.klogin(self.customer)
@@ -186,18 +186,18 @@ class KitchenFoodOrderingTests(TestCase):
 
 
 class KitchenSeparateDbSyncTests(TestCase):
-    databases = {"default", "kitchen"}
+    databases = {"default"}
 
-    def test_registration_decoration_provisions_kitchen(self):
+    def test_registration_uses_centralized_user_and_preserves_verified_password_hash(self):
         from accounts.models import User
-        u = User.objects.create_user("sharedcli", password="x12345678!", role="CLIENT", email="shared@x.com", first_name="S", last_name="C"); u.save()
+        user = User.objects.create_user("sharedcli", password="x12345678!", role="CLIENT", email="shared@x.com", first_name="S", last_name="C")
+        user.save(); original_password = user.password
         from kitchen.sync import sync_to_kitchen
-        sync_to_kitchen(u, source="decoration")
-        k = KitchenUser.objects.using("kitchen").get(username="sharedcli"); self.assertTrue(k.check_password("x12345678!")); self.assertEqual(k.email, "shared@x.com"); self.assertTrue(User.objects.filter(username="sharedcli").exists())
+        sync_to_kitchen(user, source="decoration")
+        user.refresh_from_db(); self.assertEqual(user.password, original_password); self.assertEqual(user.email, "shared@x.com"); self.assertEqual(User.objects.filter(username="sharedcli").count(), 1)
 
-    def test_kitchen_registration_provisions_decoration_and_independent_db(self):
+    def test_kitchen_compatibility_hook_does_not_duplicate_or_alter_user(self):
         from accounts.models import User
-        k = KitchenUser(username="kitchenonly", email="k@x.com", first_name="K", last_name="O"); k.set_password("x12345678!"); k.save(using="kitchen")
+        user = User(username="kitchenonly", email="k@x.com", first_name="K", last_name="O"); user.set_password("x12345678!"); user.save(); original_password = user.password
         from kitchen.sync import sync_to_decoration
-        sync_to_decoration(k, source="kitchen"); shared = User.objects.using("default").get(username="kitchenonly"); self.assertTrue(shared.check_password("x12345678!")); self.assertEqual(shared.email, "k@x.com")
-        self.assertNotEqual(KitchenUser.objects.using("kitchen").count(), 0)
+        sync_to_decoration(user, source="kitchen"); user.refresh_from_db(); shared = User.objects.get(username="kitchenonly"); self.assertEqual(shared.pk, user.pk); self.assertTrue(shared.check_password("x12345678!")); self.assertEqual(shared.email, "k@x.com"); self.assertEqual(shared.password, original_password); self.assertEqual(User.objects.filter(username="kitchenonly").count(), 1)

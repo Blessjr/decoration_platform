@@ -10,5 +10,5 @@
   <a href="{% url 'kitchen:food_reviews' %}" {% if active == 'reviews' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">✍</span> Reviews</a>
   <a href="{% url 'kitchen:food_notifications' %}" {% if active == 'notifications' %}class="active" aria-current="page"{% endif %}><span aria-hidden="true">💬</span> Notifications</a>
   <a href="{% url 'kitchen:food_support' %}">Support</a>
-  <a href="{% url 'kitchen:landing' %}"><span aria-hidden="true">🏠</span> Kitchen home</a>
+  <a href="{% url 'kitchen:kitchen_dispatch' %}"><span aria-hidden="true">🏠</span> Kitchen home</a>
 {% endblock %}

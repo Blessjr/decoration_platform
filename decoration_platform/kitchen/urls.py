@@ -6,7 +6,8 @@ app_name = "kitchen"
 
 urlpatterns = [
     # Public food ordering
-    path("", food_views.home, name="landing"),
+    path("", views.kitchen_landing, name="landing"),
+    path("dispatch/", views.kitchen_dispatch, name="kitchen_dispatch"),
     path("menu/", food_views.menu, name="menu"),
     path("menu/<slug:slug>/", food_views.food_detail, name="food_detail"),
     path("categories/<slug:slug>/", food_views.category, name="food_category"),
@@ -96,10 +97,14 @@ urlpatterns = [
     path("owner/orders/<str:order_number>/action/<str:action>/", food_owner_views.order_action, name="owner_order_action"),
     path("owner/orders/<str:order_number>/reschedule/", food_owner_views.order_reschedule, name="owner_order_reschedule"),
     path("owner/orders/<str:order_number>/assign/", food_owner_views.order_assign, name="owner_order_assign"),
+    path("owner/orders/<str:order_number>/delivery-update/", food_owner_views.delivery_update, name="owner_delivery_update"),
     path("owner/orders/<str:order_number>/payment/<str:payment_action>/", food_owner_views.order_payment, name="owner_order_payment"),
     path("owner/orders/<str:order_number>/refund/", food_owner_views.order_refund, name="owner_order_refund"),
     path("owner/orders/<str:order_number>/print/", food_owner_views.kitchen_ticket, name="owner_order_print"),
     path("owner/delivery/", food_owner_views.order_list, name="owner_delivery"),
+    path("owner/delivery/zones/", food_owner_views.delivery_zones, name="owner_delivery_zones"),
+    path("owner/delivery/zones/<int:pk>/edit/", food_owner_views.delivery_zone_edit, name="owner_delivery_zone_edit"),
+    path("owner/delivery/zones/<int:pk>/remove/", food_owner_views.delivery_zone_remove, name="owner_delivery_zone_remove"),
     path("owner/reviews/", food_owner_views.reviews, name="owner_reviews"),
     path("owner/reviews/<int:pk>/reply/", food_owner_views.review_reply, name="owner_review_reply"),
     path("owner/reviews/<int:pk>/toggle/<str:field>/", food_owner_views.review_toggle, name="owner_review_toggle"),

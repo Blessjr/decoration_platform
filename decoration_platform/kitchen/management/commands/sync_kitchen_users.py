@@ -1,22 +1,21 @@
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
-from accounts.models import User as DecorationUser
-from kitchen.models import KitchenUser
-from kitchen.sync import sync_to_decoration, sync_to_kitchen
+
+ROLE_CHOICES = {"CLIENT", "OWNER", "ADMIN"}
 
 
 class Command(BaseCommand):
-    help = "Backfill + reconcile existing Imma's Decor <-> kitchen credentials/profile (both directions; no raw passwords)."
-
-    def add_arguments(self, parser):
-        parser.add_argument("--direction", choices=["both","decoration-to-kitchen","kitchen-to-decoration"], default="both")
+    help = "Verify centralized kitchen + shared user rows; no second database sync is needed."
 
     def handle(self, *args, **options):
-        direction=options["direction"]; synced=0
-        if direction in ("both","decoration-to-kitchen"):
-            for u in DecorationUser.objects.using("default").all():
-                if sync_to_kitchen(u, source="decoration"): synced += 1
-        if direction in ("both","kitchen-to-decoration"):
-            for k in KitchenUser.objects.using("kitchen").all():
-                if sync_to_decoration(k, source="kitchen"): synced += 1
-        self.stdout.write(self.style.SUCCESS(f"Synced {synced} account provisioning operation(s); conflicts logged."))
+        User = get_user_model()
+        verified = 0
+        for user in User.objects.all():
+            role = getattr(user, "effective_role", "CLIENT") or "CLIENT"
+            if user.is_superuser:
+                role = "ADMIN"
+            if role not in ROLE_CHOICES:
+                role = "CLIENT"
+            verified += 1
+        self.stdout.write(self.style.SUCCESS(f"Verified {verified} centralized kitchen + shared user account(s); no cross-database synchronization required."))

@@ -5,7 +5,7 @@
 <div class="dash kitchen-dash" data-kitchen-dashboard>
   <a class="skip-link skip-link--dash" href="#main">Skip to main content</a>
   <aside class="sidebar kitchen-dash__sidebar" id="sidebar" aria-label="Kitchen dashboard menu">
-    <a class="brand kitchen-dash__brand" href="{% url 'kitchen:landing' %}">
+    <a class="brand kitchen-dash__brand" href="{% url 'kitchen:kitchen_dispatch' %}">
       <span class="mark kitchen-dash__mark" aria-hidden="true">I</span>
       <span><strong>Imma's Exotic Kitchen</strong><small>Kitchen workspace</small></span>
     </a>
@@ -24,7 +24,7 @@
       </div>
       <div class="right kitchen-dash__topbar-actions">
         {% block topbar_actions %}{% endblock %}
-        <a class="me kitchen-dash__user" href="{% url 'kitchen:kitchen_profile' %}">
+        <a class="me kitchen-dash__user" href="{% url 'kitchen:kitchen_profile' %}" aria-label="Kitchen profile for {{ kitchen_user.display_name|default:kitchen_user.username }}">
           <span class="me-name">{{ kitchen_user.display_name|default:kitchen_user.username }}</span>
           <span class="avatar kitchen-dash__avatar" aria-hidden="true">{{ kitchen_user.initial|default:"?" }}</span>
         </a>

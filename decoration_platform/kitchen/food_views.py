@@ -57,37 +57,12 @@ def _user(request):
 
 
 def _public_meals():
-    return FoodItem.objects.using("kitchen").filter(is_available=True).select_related("category").prefetch_related("extras", "variations")
+    return FoodItem.objects.filter(is_available=True).select_related("category").prefetch_related("extras", "variations")
 
 
 def _ordered_meal_counts():
-    rows = OrderItem.objects.using("kitchen").filter(order__status=Order.Status.COMPLETED, meal__isnull=False).values("meal").annotate(total=Count("id")).order_by("-total")
+    rows = OrderItem.objects.filter(order__status=Order.Status.COMPLETED, meal__isnull=False).values("meal").annotate(total=Count("id")).order_by("-total")
     return {row["meal"]: row["total"] for row in rows}
-
-
-def home(request):
-    now = timezone.now()
-    meals = _public_meals()
-    ordered_counts = _ordered_meal_counts()
-    popular_ids = [meal_id for meal_id, _ in sorted(ordered_counts.items(), key=lambda row: row[1], reverse=True)[:8]]
-    popular = list(meals.filter(pk__in=popular_ids)) if popular_ids else list(meals.filter(is_best_selling=True)[:8] or meals.filter(is_featured=True)[:8])
-    banners = FoodBanner.objects.using("kitchen").filter(is_active=True).filter(Q(starts_at__isnull=True) | Q(starts_at__lte=now)).filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))[:4]
-    recent_reviews = FoodReview.objects.using("kitchen").filter(is_visible=True).select_related("meal", "customer").order_by("-created_at")[:6]
-    promotions = meals.filter(Q(promotional_price__isnull=False, promotional_price__lt=F("price")) | Q(is_featured=True))[:8]
-    return render(request, "kitchen/food_home.html", {
-        "business": FoodBusinessSettings.current(),
-        "banners": banners,
-        "categories": FoodCategory.objects.using("kitchen").filter(is_active=True)[:12],
-        "featured": meals.filter(is_featured=True)[:8],
-        "popular": popular,
-        "chef_specials": meals.filter(is_chef_special=True)[:8],
-        "best_selling": meals.filter(is_best_selling=True)[:8],
-        "newly_added": meals.order_by("-created_at")[:8],
-        "promotions": promotions,
-        "recent_reviews": recent_reviews,
-        "gallery": FoodGalleryItem.objects.using("kitchen").filter(is_active=True).select_related("meal")[:12],
-        "faqs": FoodFAQ.objects.using("kitchen").filter(is_active=True)[:8],
-    })
 
 
 def menu(request):
@@ -136,7 +111,7 @@ def menu(request):
     return render(request, "kitchen/food_menu.html", {
         "meals": page,
         "page": page,
-        "categories": FoodCategory.objects.using("kitchen").filter(is_active=True),
+        "categories": FoodCategory.objects.filter(is_active=True),
         "q": q,
         "category": category,
         "dietary": dietary,
@@ -154,10 +129,10 @@ def category(request, slug):
 
 
 def food_detail(request, slug):
-    meal = get_object_or_404(FoodItem.objects.using("kitchen").select_related("category").prefetch_related("extras", "variations", "reviews"), slug=slug, is_available=True)
+    meal = get_object_or_404(FoodItem.objects.select_related("category").prefetch_related("extras", "variations", "reviews"), slug=slug, is_available=True)
     reviews = meal.reviews.filter(is_visible=True).select_related("customer").order_by("-created_at")
     rating = reviews.aggregate(avg=Avg("rating"), count=Count("id"))
-    favorite = bool(request.session.get("kitchen_user_id") and FoodFavorite.objects.using("kitchen").filter(customer=_user(request) if current_user(request) else 0, meal=meal).exists())
+    favorite = bool(request.session.get("kitchen_user_id") and FoodFavorite.objects.filter(customer=_user(request) if current_user(request) else 0, meal=meal).exists())
     return render(request, "kitchen/food_detail.html", {
         "meal": meal,
         "reviews": reviews[:30],
@@ -303,7 +278,7 @@ def checkout(request):
     if not cart_lines(request):
         messages.error(request, "Add meals to your cart before checkout.")
         return redirect("kitchen:menu")
-    saved_addresses = SavedAddress.objects.using("kitchen").filter(customer=user)
+    saved_addresses = SavedAddress.objects.filter(customer=user)
     saved_address = saved_addresses.filter(is_default=True).first() or saved_addresses.first()
     initial = {
         "customer_name": user.display_name,
@@ -326,6 +301,8 @@ def checkout(request):
         })
     from .food_forms import FoodCheckoutForm
     form = FoodCheckoutForm(request.POST or None, initial=initial)
+    form.fields["saved_address"].queryset = saved_addresses
+    form.fields["saved_address"].label_from_instance = lambda address: " — ".join(filter(None, [address.label, address.address_line1, address.city]))
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         order_type = data["order_type"]
@@ -352,7 +329,7 @@ def checkout(request):
         if data.get("discount_code") and totals["discount"] == 0:
             form.add_error("discount_code", "Discount code isn't active, eligible, within its dates, or already at its usage limit.")
         address_parts = [data.get("address_line1", ""), data.get("address_line2", ""), data.get("city", ""), data.get("state", ""), data.get("postal_code", ""), data.get("country", "")]
-        selected_address = saved_addresses.filter(pk=data.get("saved_address")).first() if data.get("saved_address") else None
+        selected_address = data.get("saved_address") if data.get("saved_address") else None
         if selected_address and order_type == "DELIVERY":
             address_parts = [selected_address.address_line1, selected_address.address_line2, selected_address.city, selected_address.state, selected_address.postal_code, selected_address.country]
             if not data.get("delivery_instructions") and selected_address.instructions:
@@ -385,16 +362,16 @@ def checkout(request):
                 delivery_speed=(data.get("delivery_speed") or "standard")[:40],
                 scheduled_for=data.get("scheduled_for"),
             )
-            with transaction.atomic(using="kitchen"):
+            with transaction.atomic(using="default"):
                 from .food_service import create_order_records
                 create_order_records(order, totals["lines"], user=user)
-                Payment.objects.using("kitchen").create(order=order, amount=order.total, method=payment_method, status=Payment.Status.UNPAID, reference="", provider="")
-                Invoice.objects.using("kitchen").create(order=order, invoice_number=f"IMK-INV{order.pk:06d}", notes="Order invoice; payment status is separately recorded. No payment success is inferred.")
+                Payment.objects.create(order=order, amount=order.total, method=payment_method, status=Payment.Status.UNPAID, reference="", provider="")
+                Invoice.objects.create(order=order, invoice_number=f"IMK-INV{order.pk:06d}", notes="Order invoice; payment status is separately recorded. No payment success is inferred.")
                 discount = totals["discount_obj"]
                 if discount and totals["discount"] > 0:
-                    Discount.objects.using("kitchen").filter(pk=discount.pk).update(uses=F("uses") + 1)
+                    Discount.objects.filter(pk=discount.pk).update(uses=F("uses") + 1)
                 if request.POST.get("save_address") and order_type == "DELIVERY":
-                    SavedAddress.objects.using("kitchen").create(
+                    SavedAddress.objects.create(
                         customer=user,
                         recipient_name=data["customer_name"],
                         phone=data.get("customer_phone", ""),
@@ -414,17 +391,17 @@ def checkout(request):
             return redirect("kitchen:order_confirmation", order_number=order.order_number)
     delivery_zones = []
     from .food_models import DeliveryZone
-    delivery_zones = DeliveryZone.objects.using("kitchen").filter(is_active=True)
+    delivery_zones = DeliveryZone.objects.filter(is_active=True)
     return render(request, "kitchen/food_checkout.html", {"form": form, "totals": cart_totals(request, discount_code=request.POST.get("discount_code", request.session.get("kitchen_food_discount", "")) if request.method == "POST" else request.session.get("kitchen_food_discount", ""), order_type=request.POST.get("order_type", "DELIVERY") if request.method == "POST" else "DELIVERY", delivery_zone_id=request.POST.get("delivery_zone") if request.method == "POST" else None), "delivery_zones": delivery_zones, "saved_addresses": saved_addresses, "business": FoodBusinessSettings.current()})
 
 
 @kitchen_login_required
 def client_dashboard(request):
     user = _user(request)
-    all_orders = Order.objects.using("kitchen").filter(customer=user).prefetch_related("items").order_by("-created_at", "-id")
+    all_orders = Order.objects.filter(customer=user).prefetch_related("items").order_by("-created_at", "-id")
     active_statuses = [Order.Status.PENDING, Order.Status.ACCEPTED, Order.Status.CONFIRMED, Order.Status.PREPARING, Order.Status.READY, Order.Status.READY_FOR_PICKUP, Order.Status.DISPATCHED]
-    favorites = FoodFavorite.objects.using("kitchen").filter(customer=user).select_related("meal", "meal__category")[:8]
-    recent_order_items = OrderItem.objects.using("kitchen").filter(order__customer=user, order__status=Order.Status.COMPLETED, meal__isnull=False).select_related("meal").order_by("-created_at")[:20]
+    favorites = FoodFavorite.objects.filter(customer=user).select_related("meal", "meal__category")[:8]
+    recent_order_items = OrderItem.objects.filter(order__customer=user, order__status=Order.Status.COMPLETED, meal__isnull=False).select_related("meal").order_by("-created_at")[:20]
     recently_ordered_ids = list(all_orders.values_list("items__meal", flat=True).distinct()[:8])
     recommended = _public_meals().filter(is_featured=True, is_sold_out=False).exclude(pk__in=[pk for pk in recently_ordered_ids if pk])[:8]
     order_again = all_orders.filter(status=Order.Status.COMPLETED)[:5]
@@ -435,9 +412,9 @@ def client_dashboard(request):
             "active": all_orders.filter(status__in=active_statuses).count(),
             "completed": all_orders.filter(status=Order.Status.COMPLETED).count(),
             "cancelled": all_orders.filter(status__in=[Order.Status.CANCELLED, Order.Status.REJECTED]).count(),
-            "favorites": FoodFavorite.objects.using("kitchen").filter(customer=user).count(),
-            "reviews": FoodReview.objects.using("kitchen").filter(customer=user).count(),
-            "notifications": KitchenNotification.objects.using("kitchen").filter(user=user, is_read=False).count(),
+            "favorites": FoodFavorite.objects.filter(customer=user).count(),
+            "reviews": FoodReview.objects.filter(customer=user).count(),
+            "notifications": KitchenNotification.objects.filter(user=user, is_read=False).count(),
         },
         "recent_orders": all_orders[:8],
         "order_again": order_again,
@@ -445,8 +422,8 @@ def client_dashboard(request):
         "recommended": recommended,
         "favorites": favorites,
         "promotions": _public_meals().filter(Q(promotional_price__isnull=False, promotional_price__lt=F("price")) | Q(is_featured=True))[:4],
-        "notifications": KitchenNotification.objects.using("kitchen").filter(user=user).order_by("-created_at", "-id")[:5],
-        "preferences": CustomerPreference.objects.using("kitchen").filter(customer=user).first(),
+        "notifications": KitchenNotification.objects.filter(user=user).order_by("-created_at", "-id")[:5],
+        "preferences": CustomerPreference.objects.filter(customer=user).first(),
         "user": user,
         "active": "dashboard",
     })
@@ -454,7 +431,7 @@ def client_dashboard(request):
 
 @kitchen_login_required
 def order_confirmation(request, order_number):
-    order = get_object_or_404(Order.objects.using("kitchen").prefetch_related("items"), order_number=order_number)
+    order = get_object_or_404(Order.objects.prefetch_related("items"), order_number=order_number)
     if order.customer_id != _user(request).pk and request.session.get("kitchen_last_food_order") != order_number:
         raise PermissionDenied
     return render(request, "kitchen/food_order_confirmation.html", {"order": order})
@@ -462,7 +439,7 @@ def order_confirmation(request, order_number):
 
 @kitchen_login_required
 def order_detail(request, order_number):
-    order = get_object_or_404(Order.objects.using("kitchen").select_related("customer", "delivery_zone", "assigned_staff").prefetch_related("items", "status_history", "payments", "invoice", "refunds", "reviews"), order_number=order_number)
+    order = get_object_or_404(Order.objects.select_related("customer", "delivery_zone", "assigned_staff").prefetch_related("items", "status_history", "payments", "invoice", "refunds", "reviews"), order_number=order_number)
     if order.customer_id != _user(request).pk and not is_admin(_user(request)):
         raise PermissionDenied
     return render(request, "kitchen/food_order_detail.html", {"order": order, "can_review": order.status == Order.Status.COMPLETED})
@@ -471,7 +448,7 @@ def order_detail(request, order_number):
 @kitchen_login_required
 def client_orders(request):
     user = _user(request)
-    orders = Order.objects.using("kitchen").filter(customer=user).prefetch_related("items")
+    orders = Order.objects.filter(customer=user).prefetch_related("items")
     status = (request.GET.get("status") or "").strip()
     query = (request.GET.get("q") or "").strip()
     if status in Order.Status.values:
@@ -479,20 +456,20 @@ def client_orders(request):
     if query:
         orders = orders.filter(Q(order_number__icontains=query) | Q(items__meal_name__icontains=query)).distinct()
     bookings = orders
-    total = Order.objects.using("kitchen").filter(customer=user).count()
+    total = Order.objects.filter(customer=user).count()
     stats = {
         "total": total,
-        "pending": Order.objects.using("kitchen").filter(customer=user, status=Order.Status.PENDING).count(),
-        "active": Order.objects.using("kitchen").filter(customer=user, status__in=[Order.Status.ACCEPTED, Order.Status.CONFIRMED, Order.Status.PREPARING, Order.Status.READY, Order.Status.READY_FOR_PICKUP, Order.Status.DISPATCHED]).count(),
-        "completed": Order.objects.using("kitchen").filter(customer=user, status=Order.Status.COMPLETED).count(),
-        "cancelled": Order.objects.using("kitchen").filter(customer=user, status__in=[Order.Status.CANCELLED, Order.Status.REJECTED]).count(),
+        "pending": Order.objects.filter(customer=user, status=Order.Status.PENDING).count(),
+        "active": Order.objects.filter(customer=user, status__in=[Order.Status.ACCEPTED, Order.Status.CONFIRMED, Order.Status.PREPARING, Order.Status.READY, Order.Status.READY_FOR_PICKUP, Order.Status.DISPATCHED]).count(),
+        "completed": Order.objects.filter(customer=user, status=Order.Status.COMPLETED).count(),
+        "cancelled": Order.objects.filter(customer=user, status__in=[Order.Status.CANCELLED, Order.Status.REJECTED]).count(),
     }
     return render(request, "kitchen/food_client_orders.html", {"orders": orders[:100], "stats": stats, "statuses": Order.Status.choices, "status": status, "q": query, "bookings": bookings})
 
 
 @kitchen_login_required
 def order_again(request, order_number):
-    order = get_object_or_404(Order.objects.using("kitchen").prefetch_related("items__meal"), order_number=order_number, customer=_user(request))
+    order = get_object_or_404(Order.objects.prefetch_related("items__meal"), order_number=order_number, customer=_user(request))
     restored = []
     for item in order.items.all():
         meal = item.meal
@@ -529,19 +506,19 @@ def order_cancel(request, order_number):
 def favorite_toggle(request, slug):
     user = _user(request)
     meal = get_object_or_404(FoodItem, slug=slug, is_available=True)
-    favorite = FoodFavorite.objects.using("kitchen").filter(customer=user, meal=meal).first()
+    favorite = FoodFavorite.objects.filter(customer=user, meal=meal).first()
     if favorite:
-        favorite.delete(using="kitchen")
+        favorite.delete()
         messages.info(request, "Removed from favourites.")
     else:
-        FoodFavorite.objects.using("kitchen").create(customer=user, meal=meal)
+        FoodFavorite.objects.create(customer=user, meal=meal)
         messages.success(request, "Added to favourites.")
     return redirect(request.POST.get("next") or reverse("kitchen:food_detail", args=[meal.slug]))
 
 
 @kitchen_login_required
 def favorites(request):
-    favorites = FoodFavorite.objects.using("kitchen").filter(customer=_user(request)).select_related("meal", "meal__category")
+    favorites = FoodFavorite.objects.filter(customer=_user(request)).select_related("meal", "meal__category")
     return render(request, "kitchen/food_favorites.html", {"favorites": favorites})
 
 
@@ -558,7 +535,7 @@ def favorite_quick_add(request, slug):
 
 @kitchen_login_required
 def reviews(request):
-    reviews = FoodReview.objects.using("kitchen").filter(customer=_user(request)).select_related("meal", "order").order_by("-created_at")
+    reviews = FoodReview.objects.filter(customer=_user(request)).select_related("meal", "order").order_by("-created_at")
     return render(request, "kitchen/food_reviews.html", {"reviews": reviews})
 
 
@@ -568,13 +545,13 @@ def review_create(request, slug):
     user = _user(request)
     meal = get_object_or_404(FoodItem, slug=slug, is_available=True)
     order_number = (request.POST.get("order_number") or "").strip()
-    order = Order.objects.using("kitchen").filter(order_number=order_number, customer=user, status=Order.Status.COMPLETED, items__meal=meal).first() if order_number else None
+    order = Order.objects.filter(order_number=order_number, customer=user, status=Order.Status.COMPLETED, items__meal=meal).first() if order_number else None
     if order is None:
-        order = Order.objects.using("kitchen").filter(customer=user, status=Order.Status.COMPLETED, items__meal=meal).order_by("-created_at").first()
+        order = Order.objects.filter(customer=user, status=Order.Status.COMPLETED, items__meal=meal).order_by("-created_at").first()
     if order is None:
         messages.error(request, "A review requires a completed kitchen order containing this meal.")
         return redirect("kitchen:food_detail", slug=meal.slug)
-    if FoodReview.objects.using("kitchen").filter(meal=meal, customer=user, order=order).exists():
+    if FoodReview.objects.filter(meal=meal, customer=user, order=order).exists():
         messages.info(request, "You already reviewed this meal for that order.")
         return redirect("kitchen:food_detail", slug=meal.slug)
     form = FoodReviewForm(request.POST, request.FILES)
@@ -582,7 +559,7 @@ def review_create(request, slug):
         messages.error(request, "Please provide a rating from 1 to 5; review photo must be a valid image.")
         return redirect("kitchen:food_detail", slug=meal.slug)
     review = FoodReview(meal=meal, customer=user, order=order, rating=form.cleaned_data["rating"], comment=form.cleaned_data.get("comment", ""), photo=form.cleaned_data.get("photo"), delivery_rating=form.cleaned_data.get("delivery_rating"), is_verified_purchase=True)
-    review.save(using="kitchen")
+    review.save()
     messages.success(request, "Review shared. It can be reported + moderated.")
     return redirect("kitchen:food_detail", slug=meal.slug)
 
@@ -599,7 +576,7 @@ def review_edit(request, pk):
         review.delivery_rating = form.cleaned_data.get("delivery_rating")
         if form.cleaned_data.get("photo"):
             review.photo = form.cleaned_data["photo"]
-        review.save(using="kitchen")
+        review.save()
         messages.success(request, "Review updated.")
     else:
         messages.error(request, "Review update failed validation.")
@@ -611,14 +588,14 @@ def review_edit(request, pk):
 def review_report(request, pk):
     review = get_object_or_404(FoodReview, pk=pk, is_visible=True)
     review.is_reported = True
-    review.save(using="kitchen", update_fields=["is_reported", "updated_at"])
+    review.save( update_fields=["is_reported", "updated_at"])
     messages.success(request, "Review reported for moderation.")
     return redirect(request.POST.get("next") or reverse("kitchen:food_detail", args=[review.meal.slug]))
 
 
 @kitchen_login_required
 def notifications(request):
-    items = KitchenNotification.objects.using("kitchen").filter(user=_user(request)).order_by("-created_at", "-id")[:100]
+    items = KitchenNotification.objects.filter(user=_user(request)).order_by("-created_at", "-id")[:100]
     return render(request, "kitchen/food_notifications.html", {"notifications": items})
 
 
@@ -627,22 +604,22 @@ def notifications(request):
 def notification_read(request, pk):
     notification = get_object_or_404(KitchenNotification, pk=pk, user=_user(request))
     notification.is_read = True
-    notification.save(using="kitchen", update_fields=["is_read"])
+    notification.save( update_fields=["is_read"])
     return redirect("kitchen:food_notifications")
 
 
 @kitchen_login_required
 @require_POST
 def notifications_read_all(request):
-    KitchenNotification.objects.using("kitchen").filter(user=_user(request), is_read=False).update(is_read=True)
+    KitchenNotification.objects.filter(user=_user(request), is_read=False).update(is_read=True)
     return redirect("kitchen:food_notifications")
 
 
 @kitchen_login_required
 def profile(request):
     user = _user(request)
-    preference, _ = CustomerPreference.objects.using("kitchen").get_or_create(customer=user)
-    return render(request, "kitchen/food_profile.html", {"kitchen_profile": user, "preferences": preference, "addresses": SavedAddress.objects.using("kitchen").filter(customer=user)})
+    preference, _ = CustomerPreference.objects.get_or_create(customer=user)
+    return render(request, "kitchen/food_profile.html", {"kitchen_profile": user, "preferences": preference, "addresses": SavedAddress.objects.filter(customer=user)})
 
 
 @kitchen_login_required
@@ -655,15 +632,15 @@ def profile_update(request):
     user.phone = (request.POST.get("phone") or "")[:30]
     if request.FILES.get("avatar"):
         user.avatar = request.FILES["avatar"]
-    user.save(using="kitchen", update_fields=["first_name", "last_name", "email", "phone", "avatar"])
-    preference, _ = CustomerPreference.objects.using("kitchen").get_or_create(customer=user)
+    user.save( update_fields=["first_name", "last_name", "email", "phone", "avatar"])
+    preference, _ = CustomerPreference.objects.get_or_create(customer=user)
     preference.notify_order_updates = bool(request.POST.get("notify_order_updates"))
     preference.notify_email = bool(request.POST.get("notify_email"))
     preference.notify_sms = bool(request.POST.get("notify_sms"))
     preference.notify_promotions = bool(request.POST.get("notify_promotions"))
     preference.dietary_preferences = (request.POST.get("dietary_preferences") or "")[:2000]
     preference.allergies = (request.POST.get("allergies") or "")[:2000]
-    preference.save(using="kitchen")
+    preference.save()
     try:
         from .sync import sync_to_decoration
         sync_to_decoration(user, source="kitchen")
@@ -682,8 +659,8 @@ def address_add(request):
         messages.error(request, "Address line 1 is required.")
     else:
         if request.POST.get("is_default"):
-            SavedAddress.objects.using("kitchen").filter(customer=user).update(is_default=False)
-        SavedAddress.objects.using("kitchen").create(
+            SavedAddress.objects.filter(customer=user).update(is_default=False)
+        SavedAddress.objects.create(
             customer=user,
             label=(request.POST.get("label") or "Home")[:80],
             recipient_name=(request.POST.get("recipient_name") or user.display_name)[:150],
@@ -705,7 +682,7 @@ def address_add(request):
 @require_POST
 def address_remove(request, pk):
     address = get_object_or_404(SavedAddress, pk=pk, customer=_user(request))
-    address.delete(using="kitchen")
+    address.delete()
     messages.info(request, "Saved address removed.")
     return redirect("kitchen:food_profile")
 
@@ -717,10 +694,10 @@ def support(request):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         from .food_models import FoodContactMessage
-        message = FoodContactMessage.objects.using("kitchen").create(customer=user, **data)
+        message = FoodContactMessage.objects.create(customer=user, **data)
         notify_order_link = reverse("kitchen:owner_support") if request.session.get("kitchen_user_id") else ""
-        for member in KitchenUser.objects.using("kitchen").filter(is_active=True, role__in=["OWNER", "ADMIN"]):
-            KitchenNotification.objects.using("kitchen").create(user=member, message=f"Support request: {message.subject}", link=reverse("kitchen:owner_support"))
+        for member in KitchenUser.objects.filter(is_active=True, role__in=["OWNER", "ADMIN"]):
+            KitchenNotification.objects.create(user=member, message=f"Support request: {message.subject}", link=reverse("kitchen:owner_support"))
         messages.success(request, f"Support request sent. Reference {message.pk}.")
         return redirect("kitchen:food_support")
     return render(request, "kitchen/food_support.html", {"form": form})
@@ -731,7 +708,7 @@ def contact(request):
     if request.method == "POST" and form.is_valid():
         from .food_models import FoodContactMessage
         data = form.cleaned_data
-        message = FoodContactMessage.objects.using("kitchen").create(customer=current_user(request), **data)
+        message = FoodContactMessage.objects.create(customer=current_user(request), **data)
         messages.success(request, f"Message sent. Reference {message.pk}.")
         return redirect("kitchen:food_contact")
     return render(request, "kitchen/food_contact.html", {"form": form, "business": FoodBusinessSettings.current()})
@@ -739,7 +716,7 @@ def contact(request):
 
 def newsletter_subscribe(request):
     if request.method != "POST":
-        return redirect("kitchen:landing")
+        return redirect("core:home")
     email = (request.POST.get("email") or "").strip().lower()
     from django.core.validators import validate_email
     from django.core.exceptions import ValidationError
@@ -748,9 +725,9 @@ def newsletter_subscribe(request):
     except ValidationError:
         messages.error(request, "Enter a valid email address.")
     else:
-        FoodNewsletter.objects.using("kitchen").get_or_create(email=email, defaults={"name": (request.POST.get("name") or "")[:180]})
+        FoodNewsletter.objects.get_or_create(email=email, defaults={"name": (request.POST.get("name") or "")[:180]})
         messages.success(request, "Subscribed. No promotional email can be sent unless campaign delivery is separately enabled.")
-    return redirect(request.POST.get("next") or reverse("kitchen:landing"))
+    return redirect(request.POST.get("next") or reverse("core:home"))
 
 
 def about(request):
@@ -758,18 +735,18 @@ def about(request):
 
 
 def faq(request):
-    return render(request, "kitchen/food_faq.html", {"faqs": FoodFAQ.objects.using("kitchen").filter(is_active=True)})
+    return render(request, "kitchen/food_faq.html", {"faqs": FoodFAQ.objects.filter(is_active=True)})
 
 
 def special_offers(request):
     meals = _public_meals().filter(Q(promotional_price__isnull=False, promotional_price__lt=F("price")) | Q(is_featured=True))
-    discounts = Discount.objects.using("kitchen").filter(is_active=True)
-    banners = FoodBanner.objects.using("kitchen").filter(is_active=True)
+    discounts = Discount.objects.filter(is_active=True)
+    banners = FoodBanner.objects.filter(is_active=True)
     return render(request, "kitchen/food_special_offers.html", {"meals": meals, "discounts": discounts, "banners": banners})
 
 
 def food_gallery(request):
-    return render(request, "kitchen/food_gallery.html", {"gallery": FoodGalleryItem.objects.using("kitchen").filter(is_active=True), "meals_with_images": _public_meals().exclude(image="").filter(image__isnull=False)})
+    return render(request, "kitchen/food_gallery.html", {"gallery": FoodGalleryItem.objects.filter(is_active=True), "meals_with_images": _public_meals().exclude(image="").filter(image__isnull=False)})
 
 
 def _policy(request, title, body, name):
@@ -807,12 +784,12 @@ def order_receipt(request, order_number):
 
 def invoice(request, order_number):
     order = _order_for_receipt(request, order_number)
-    invoice_record, _ = Invoice.objects.using("kitchen").get_or_create(order=order, defaults={"invoice_number": f"IMK-INV{order.pk:06d}", "notes": "No payment success inferred."})
+    invoice_record, _ = Invoice.objects.get_or_create(order=order, defaults={"invoice_number": f"IMK-INV{order.pk:06d}", "notes": "No payment success inferred."})
     return render(request, "kitchen/food_receipt.html", {"order": order, "invoice": invoice_record, "title": "Invoice", "document_type": "INVOICE"})
 
 
 def _order_for_receipt(request, order_number):
-    order = get_object_or_404(Order.objects.using("kitchen").prefetch_related("items", "payments").select_related("customer"), order_number=order_number)
+    order = get_object_or_404(Order.objects.prefetch_related("items", "payments").select_related("customer"), order_number=order_number)
     user = current_user(request)
     if not user:
         raise PermissionDenied
@@ -839,7 +816,7 @@ def invoice_download(request, order_number):
 
 
 def kitchen_ticket(request, order_number):
-    order = get_object_or_404(Order.objects.using("kitchen").prefetch_related("items"), order_number=order_number)
+    order = get_object_or_404(Order.objects.prefetch_related("items"), order_number=order_number)
     user = current_user(request)
     if not is_owner(user):
         raise PermissionDenied

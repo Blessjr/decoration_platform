@@ -1,4 +1,4 @@
-﻿from django.contrib import messages
+from django.contrib import messages
 from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -39,9 +39,19 @@ def _kitchen_destination(request, user, default_url):
     return _kitchen_dashboard_for(user)
 
 
+def kitchen_landing(request):
+    """Standalone kitchen homepage retired; kitchen lives inside IJCREATIVE."""
+    return redirect("core:home")
+
+
+@kitchen_login_required
+def kitchen_dispatch(request):
+    return redirect(_kitchen_dashboard_for(_kuser(request)))
+
+
 def kitchen_login(request):
     from .forms import KitchenLoginForm
-    from .models import KitchenUser
+    from accounts.models import User as KitchenUser
 
     next_url = request.GET.get("next") or request.POST.get("next") or reverse("kitchen:client_dashboard")
     if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
@@ -54,7 +64,7 @@ def kitchen_login(request):
     if request.method == "POST":
         ident = (request.POST.get("username") or "").strip()
         password = request.POST.get("password") or ""
-        user = KitchenUser.objects.using("kitchen").filter(Q(username__iexact=ident) | Q(email__iexact=ident)).first()
+        user = KitchenUser.objects.filter(Q(username__iexact=ident) | Q(email__iexact=ident)).first()
         if user is not None and user.is_active and user.check_password(password):
             session_login(request, user)
             return redirect(_kitchen_destination(request, user, next_url))
@@ -64,7 +74,7 @@ def kitchen_login(request):
 
 def kitchen_register(request):
     from .forms import KitchenRegisterForm
-    from .models import KitchenUser
+    from accounts.models import User as KitchenUser
     from .sync import sync_to_decoration
 
     current_user = kitchen_user(request)
@@ -77,7 +87,7 @@ def kitchen_register(request):
         user.role = KitchenUser.Role.OWNER if requested_role == KitchenUser.Role.OWNER else KitchenUser.Role.CLIENT
         user.is_superuser = False
         user.is_staff = user.role == KitchenUser.Role.OWNER
-        user.save(using="kitchen")
+        user.save()
         sync_to_decoration(user, source="kitchen")
         session_login(request, user)
         messages.success(request, "Welcome! Your kitchen food account was created + linked.")
@@ -89,7 +99,7 @@ def kitchen_logout(request):
     from .auth import kitchen_logout as session_logout
     if request.method == "POST":
         session_logout(request)
-    return redirect("kitchen:landing")
+    return redirect("core:home")
 
 
 @kitchen_login_required
@@ -100,7 +110,7 @@ def kitchen_change_password(request):
     form = KitchenChangePasswordForm(request.POST or None, user=user)
     if request.method == "POST" and form.is_valid():
         user.set_password(form.cleaned_data["new_password1"])
-        user.save(update_fields=["password"], using="kitchen")
+        user.save(update_fields=["password"], using="default")
         sync_to_decoration(user, source="kitchen")
         messages.success(request, "Password changed + synced.")
         return redirect("kitchen:kitchen_profile")
@@ -126,11 +136,11 @@ def kitchen_password_reset_request(request):
     form = KitchenPasswordResetRequestForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         email = form.cleaned_data["email"].strip().lower()
-        user = KitchenUser.objects.using("kitchen").filter(email__iexact=email, is_active=True).first()
+        user = KitchenUser.objects.filter(email__iexact=email, is_active=True).first()
         if user is not None:
             code = f"{secrets.randbelow(1_000_000):06d}"
-            KitchenPasswordResetOTP.objects.using("kitchen").filter(user=user, used=False).delete()
-            KitchenPasswordResetOTP.objects.using("kitchen").create(
+            KitchenPasswordResetOTP.objects.filter(user=user, used=False).delete()
+            KitchenPasswordResetOTP.objects.create(
                 user=user,
                 email=email,
                 code_hash=sha256(code.encode()).hexdigest(),
@@ -161,18 +171,18 @@ def kitchen_password_reset_verify(request):
     email = request.session.get("kitchen_password_reset_email", "")
     form = KitchenPasswordResetVerifyForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        user = KitchenUser.objects.using("kitchen").filter(email__iexact=email, is_active=True).first()
-        otp = KitchenPasswordResetOTP.objects.using("kitchen").filter(user=user, used=False).order_by("-created_at").first() if user else None
+        user = KitchenUser.objects.filter(email__iexact=email, is_active=True).first()
+        otp = KitchenPasswordResetOTP.objects.filter(user=user, used=False).order_by("-created_at").first() if user else None
         ok = bool(otp) and not otp.is_expired() and otp.attempts < KitchenPasswordResetOTP.MAX_ATTEMPTS and sha256(form.cleaned_data["code"].encode()).hexdigest() == otp.code_hash
         if not ok:
             if otp is not None:
-                KitchenPasswordResetOTP.objects.using("kitchen").filter(pk=otp.pk).update(attempts=otp.attempts + 1)
+                KitchenPasswordResetOTP.objects.filter(pk=otp.pk).update(attempts=otp.attempts + 1)
             form.add_error("code", "That recovery code is invalid or expired. Request a new code.")
         else:
             user.set_password(form.cleaned_data["new_password1"])
-            user.save(update_fields=["password"], using="kitchen")
+            user.save(update_fields=["password"], using="default")
             sync_to_decoration(user, source="kitchen")
-            KitchenPasswordResetOTP.objects.using("kitchen").filter(pk=otp.pk).update(used=True)
+            KitchenPasswordResetOTP.objects.filter(pk=otp.pk).update(used=True)
             request.session.pop("kitchen_password_reset_email", None)
             messages.success(request, "Password reset + synced. Please log in.")
             return redirect("kitchen:kitchen_login")

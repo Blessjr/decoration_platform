@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from .food_models import FoodCategory, FoodItem, FoodReview
+from .food_models import DeliveryZone, FoodCategory, FoodItem, FoodReview, SavedAddress
 
 
 class FoodCheckoutForm(forms.Form):
@@ -21,7 +21,7 @@ class FoodCheckoutForm(forms.Form):
     delivery_speed = forms.CharField(max_length=40, required=False, initial="standard")
     scheduled_for = forms.DateTimeField(required=False, widget=forms.DateTimeInput(attrs={"type": "datetime-local"}))
     discount_code = forms.CharField(max_length=60, required=False)
-    saved_address = forms.IntegerField(required=False)
+    saved_address = forms.ModelChoiceField(queryset=SavedAddress.objects.none(), required=False, label="Saved delivery address")
     save_address = forms.BooleanField(required=False, label="Save this delivery address")
     accept_terms = forms.BooleanField(required=True, label="I agree to the ordering terms, cancellation + delivery policies")
 
@@ -66,7 +66,7 @@ class FoodMealForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["category"].queryset = FoodCategory.objects.using("kitchen").filter(is_active=True)
+        self.fields["category"].queryset = FoodCategory.objects.filter(is_active=True)
         self.fields["extras"].queryset = self.fields["extras"].queryset.filter(is_available=True)
         self.fields["price"].widget.attrs.update({"min": "0", "step": "0.01"})
         self.fields["promotional_price"].widget.attrs.update({"min": "0", "step": "0.01"})
@@ -102,3 +102,15 @@ class FoodContactForm(forms.Form):
     kind = forms.ChoiceField(choices=[("SUPPORT", "Customer support"), ("MISSING_ITEM", "Missing items"), ("INCORRECT_ORDER", "Incorrect order"), ("DELIVERY", "Delivery problem"), ("COMPLAINT", "Complaint"), ("OTHER", "Other")])
     subject = forms.CharField(max_length=200)
     message = forms.CharField(widget=forms.Textarea(attrs={"rows": 5}))
+
+
+class DeliveryZoneForm(forms.ModelForm):
+    class Meta:
+        model = DeliveryZone
+        fields = ["name", "description", "coverage_area", "fee", "minimum_order", "free_delivery_threshold", "is_active"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 3}), "coverage_area": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in ("fee", "minimum_order", "free_delivery_threshold"):
+            self.fields[field].widget.attrs.update({"min": "0", "step": "0.01"})

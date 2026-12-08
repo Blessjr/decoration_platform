@@ -2,26 +2,26 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .food_models import FoodCategory, FoodItem
-from .models import KitchenUser
+from accounts.models import User as KitchenUser
 
 
 class FoodRenderCoverageTests(TestCase):
-    databases = {"default", "kitchen"}
+    databases = {"default"}
 
     def setUp(self):
-        self.user = KitchenUser.objects.db_manager("kitchen").create_user("rendercustomer", password="x12345678!", email="render@x.com")
-        self.owner = KitchenUser.objects.db_manager("kitchen").create_user("renderowner", password="x12345678!", email="render-owner@x.com", role="OWNER")
-        self.admin = KitchenUser.objects.db_manager("kitchen").create_user("renderadmin", password="x12345678!", email="render-admin@x.com", role="ADMIN", is_superuser=True)
-        category = FoodCategory.objects.using("kitchen").create(name="Render Category")
-        self.meal = FoodItem.objects.using("kitchen").create(category=category, name="Render Meal", price=10, description="Render", is_available=True)
+        self.user = KitchenUser.objects.db_manager("default").create_user("rendercustomer", password="x12345678!", email="render@x.com")
+        self.owner = KitchenUser.objects.db_manager("default").create_user("renderowner", password="x12345678!", email="render-owner@x.com", role="OWNER")
+        self.admin = KitchenUser.objects.db_manager("default").create_user("renderadmin", password="x12345678!", email="render-admin@x.com", role="ADMIN", is_superuser=True)
+        category = FoodCategory.objects.create(name="Render Category")
+        self.meal = FoodItem.objects.create(category=category, name="Render Meal", price=10, description="Render", is_available=True)
 
     def klogin(self, user):
         self.client.post(reverse("kitchen:kitchen_login"), {"username": user.username, "password": "x12345678!"})
 
     def test_remaining_public_account_owner_admin_policy_pages_render(self):
         public = [
-            reverse("kitchen:landing"), reverse("kitchen:menu"), reverse("kitchen:menu") + "?q=Render",
-            reverse("kitchen:food_detail", args=[self.meal.slug]), reverse("kitchen:food_category", args=[FoodCategory.objects.using("kitchen").get(name="Render Category").slug]),
+            reverse("core:home"), reverse("kitchen:menu"), reverse("kitchen:menu") + "?q=Render",
+            reverse("kitchen:food_detail", args=[self.meal.slug]), reverse("kitchen:food_category", args=[FoodCategory.objects.get(name="Render Category").slug]),
             reverse("kitchen:special_offers"), reverse("kitchen:food_gallery"), reverse("kitchen:about"), reverse("kitchen:contact"), reverse("kitchen:faq"),
             reverse("kitchen:how_it_works"), reverse("kitchen:services"), reverse("kitchen:catering_services"), reverse("kitchen:professional_chefs"),
             reverse("kitchen:kitchen_login"), reverse("kitchen:kitchen_register"), reverse("kitchen:password_reset"), reverse("kitchen:password_reset_verify"),

@@ -8,3 +8,5 @@ staticfiles/
 .DS_Store
 
 kitchen_db.sqlite3
+
+kitchen_backups/

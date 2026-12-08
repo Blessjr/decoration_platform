@@ -36,6 +36,10 @@
     <nav aria-label="Dashboard sections">
       {% block nav %}{% endblock nav %}
       <div class="sep" aria-hidden="true"></div>
+      <a href="{% url 'kitchen:kitchen_dispatch' %}" {% if active == 'kitchen' %}class="active" aria-current="page"{% endif %}>
+        <span aria-hidden="true">{% include "partials/icon.html" with icon="party" %}</span> Imma's Exotic Kitchen
+      </a>
+      <div class="sep" aria-hidden="true"></div>
       <a href="{% url 'core:notifications' %}"
          {% if active == 'notifications' %}class="active" aria-current="page"{% endif %}>
         <span aria-hidden="true">{% include "partials/icon.html" with icon="bell" %}</span> Notifications

@@ -139,13 +139,9 @@ DATABASES = {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
     },
-    "kitchen": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "kitchen_db.sqlite3",
-    },
 }
 
-DATABASE_ROUTERS = ["kitchen.router.KitchenRouter"]
+DATABASE_ROUTERS = []
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [

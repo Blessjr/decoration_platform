@@ -580,7 +580,7 @@ input[type=file]::file-selector-button {
 }
 .svc .cover::after {
   content: "";
-  position: absolute;
+  position: absolute !important;
   inset: 0;
   border-radius: inherit;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5);
@@ -949,7 +949,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: .9rem; backgrou
   pointer-events: none;
 }
 .hero-chip {
-  position: absolute;
+  position: absolute !important;
   left: -1.25rem; bottom: 1.75rem;
   display: inline-flex; align-items: center; gap: .6rem;
   padding: .7rem .95rem;
@@ -1852,3 +1852,31 @@ body[data-portal^="kitchen"] h1,body[data-portal^="kitchen"] h2,body[data-portal
 @media(max-width:680px){.food-header__inner{gap:.5rem;padding:.65rem;}.food-brand strong{font-size:.78rem;}.food-brand small{display:none;}.food-profile{font-size:.75rem;}.food-cart__label{display:none;}.food-header__actions{flex-wrap:wrap;}.food-search{min-width:140px;}.food-hero{padding:2rem 1rem;}.food-visual-placeholder{min-height:300px;}.food-section{padding:2rem 1rem;}.food-section__head{align-items:flex-start;flex-direction:column;}.food-grid{grid-template-columns:1fr;}.food-cart-line{grid-template-columns:1fr;}.food-receipt__head{flex-direction:column;}.food-auth-card{grid-template-columns:1fr;}.food-footer__inner{grid-template-columns:1fr;}.food-newsletter form{flex-direction:column;}.kitchen-dash-columns{grid-template-columns:1fr;}.kitchen-dash-kpis{grid-template-columns:1fr;}}
 @media print{.food-header,.food-footer,.no-print,.kitchen-dash__sidebar,.kitchen-dash__topbar,.skip-link{display:none!important;}.food-receipt,.food-kitchen-ticket{margin:0;border:0;max-width:none;}.kitchen-dash{display:block;background:#fff;}.kitchen-dash__main{margin:0;}.kitchen-dash__content{padding:0;}}
 @media(prefers-reduced-motion:reduce){.food-card,.food-header,.food-nav{transition:none!important;}.food-card:hover{transform:none;}}
+
+body[data-portal="kitchen-client"] .food-contact-band p.eyebrow { color:#C5A46D; }
+body[data-portal="kitchen-client"] .food-contact-band p.muted { color:#d8e4da; }
+
+/* Locally vendored kitchen typography */
+@font-face { font-family: 'Inter'; font-style:normal; font-weight:400; font-display:swap; src:url("../fonts/inter-400.ttf") format("truetype"); }
+@font-face { font-family: 'Inter'; font-style:normal; font-weight:500; font-display:swap; src:url("../fonts/inter-500.ttf") format("truetype"); }
+@font-face { font-family: 'Inter'; font-style:normal; font-weight:600; font-display:swap; src:url("../fonts/inter-600.ttf") format("truetype"); }
+@font-face { font-family: 'Inter'; font-style:normal; font-weight:700; font-display:swap; src:url("../fonts/inter-700.ttf") format("truetype"); }
+@font-face { font-family: 'Playfair Display'; font-style:normal; font-weight:400; font-display:swap; src:url("../fonts/playfair-display-400.ttf") format("truetype"); }
+@font-face { font-family: 'Playfair Display'; font-style:normal; font-weight:500; font-display:swap; src:url("../fonts/playfair-display-500.ttf") format("truetype"); }
+@font-face { font-family: 'Playfair Display'; font-style:normal; font-weight:600; font-display:swap; src:url("../fonts/playfair-display-600.ttf") format("truetype"); }
+@font-face { font-family: 'Playfair Display'; font-style:normal; font-weight:700; font-display:swap; src:url("../fonts/playfair-display-700.ttf") format("truetype"); }
+
+
+/* Professional global backward navigation */
+.global-page-back { max-width:1440px; margin:0 auto; padding:.7rem clamp(1rem,3vw,1.5rem); background:var(--paper,#F8F5EF); border-bottom:1px solid var(--line,#e4ded3); }
+.back-button { display:inline-flex; align-items:center; gap:.45rem; min-height:42px; padding:.45rem .85rem; border:1px solid var(--line-strong,#d8cfbf); border-radius:999px; background:var(--card,#fff); color:var(--brand-ink,#153B2E); font:inherit; font-weight:700; cursor:pointer; text-decoration:none; box-shadow:0 4px 14px rgba(37,37,37,.04); }
+.back-button:hover { border-color:#C5A46D; background:#fff; transform:translateX(-1px); }
+.back-button:focus-visible { outline:3px solid #C5A46D; outline-offset:3px; }
+.back-button svg { flex:none; }
+@media print { .global-page-back,.no-print { display:none!important; } }
+@media (prefers-reduced-motion: reduce) { .back-button:hover { transform:none; } }
+
+
+/* Kitchen-scoped WCAG contrast for inherited shared buttons */
+body[data-portal^="kitchen"] .btn-brand { --btn-bg:#153B2E; --btn-fg:#F8F5EF; }
+body[data-portal^="kitchen"] .btn-brand:hover { background:#0f3327; color:#fff; }

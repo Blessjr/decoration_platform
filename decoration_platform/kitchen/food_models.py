@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 
-KITCHEN_USER = "kitchen.KitchenUser"
+KITCHEN_USER = settings.AUTH_USER_MODEL
 
 
 class FoodCategory(models.Model):
@@ -270,7 +270,7 @@ class FoodBusinessSettings(models.Model):
 
     @classmethod
     def current(cls):
-        obj, _ = cls.objects.using("kitchen").get_or_create(pk=1, defaults={"business_name": "IMMA'S EXOTIC KITCHEN"})
+        obj, _ = cls.objects.get_or_create(pk=1, defaults={"business_name": "IMMA'S EXOTIC KITCHEN"})
         return obj
 
 
