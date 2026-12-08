@@ -1,0 +1,22 @@
+{% extends base_template %}
+{% block page_title %}Download your data{% endblock %}
+{% block content %}
+<div class="card card--medium">
+  <h2>Download your data</h2>
+  <p class="muted">
+    The file is JSON and contains everything we hold about your account: your profile,
+    bookings, reviews, messages, notifications, the policy versions you accepted and the security
+    events recorded against your account.
+  </p>
+  <ul class="muted">
+    <li>Your password and two-factor secret are never included.</li>
+    <li>Other people's messages in the same conversation are included only as they were sent to you.</li>
+    <li>You can download up to five times an hour.</li>
+  </ul>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-brand">Download my data (JSON)</button>
+  </form>
+  <p><a class="btn btn-soft" href="{% url 'accounts:profile' %}">Back to profile</a></p>
+</div>
+{% endblock %}

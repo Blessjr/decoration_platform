@@ -1,0 +1,52 @@
+{% extends base_template %}
+{% block page_title %}Two-factor authentication{% endblock %}
+{% block content %}
+<div class="card card--medium">
+  <h2>Two-factor authentication</h2>
+
+  {% if enabled %}
+    <p class="muted">
+      Two-factor authentication is <strong>on</strong>.
+      {% if user.totp_confirmed_at %}Enabled {{ user.totp_confirmed_at|date:"N j, Y" }}.{% endif %}
+      You will be asked for a code each time you sign in.
+    </p>
+    <p class="muted">
+      Recovery codes left: <strong>{{ remaining_codes }}</strong>
+      {% if not remaining_codes %}<br><strong>You have none left.</strong> Generate a new set so you
+      are not locked out if you lose your authenticator app.{% endif %}
+    </p>
+    <p>
+      <a class="btn btn-soft" href="{% url 'accounts:recovery_codes' %}">Manage recovery codes</a>
+    </p>
+    <details>
+      <summary>Turn off two-factor authentication</summary>
+      <form method="post" action="{% url 'accounts:totp_disable' %}">
+        {% csrf_token %}
+        {% include "partials/form_fields.html" with form=disable_form %}
+        <button class="btn btn-danger">Turn off two-factor authentication</button>
+      </form>
+    </details>
+  {% else %}
+    <p class="muted">
+      Add a second step to sign-in. You will need an authenticator app
+      (for example Google Authenticator, 1Password or Authy).
+    </p>
+
+    <ol class="muted">
+      <li>Add a new account in your authenticator app and enter this key:</li>
+      <li><code>{{ secret }}</code></li>
+      <li>Or open this setup link on the device with the app:<br>
+        <code>{{ uri }}</code>
+      </li>
+      <li>Enter the 6-digit code the app shows below.</li>
+    </ol>
+
+    {% if error %}<ul class="errorlist" role="alert"><li>{{ error }}</li></ul>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" with form=form %}
+      <button class="btn btn-brand">Enable two-factor authentication</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

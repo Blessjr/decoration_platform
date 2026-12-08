@@ -1,0 +1,22 @@
+{% extends base_template %}
+{% block page_title %}Confirm account deletion{% endblock %}
+{% block content %}
+<div class="card card--medium">
+  <h2>Confirm account deletion</h2>
+  <p class="muted">
+    You opened the link we emailed you. This is the last step: your account will be closed and
+    its personal details erased. This cannot be undone.
+  </p>
+  <p class="muted">
+    Consider downloading your data first — after this you will no longer be able to sign in.
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-danger">Delete my account permanently</button>
+  </form>
+  <p>
+    <a class="btn btn-soft" href="{% url 'accounts:profile' %}">Cancel</a>
+    <a class="btn btn-soft" href="{% url 'accounts:data_export' %}">Download my data first</a>
+  </p>
+</div>
+{% endblock %}

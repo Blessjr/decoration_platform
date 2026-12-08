@@ -89,6 +89,18 @@
 
     <main class="dash-content" id="main" tabindex="-1">
       {% include "partials/messages.html" %}
+      {% if user.email and not user.email_verified and request.resolver_match.url_name != 'email_verification_notice' %}
+        <div class="card" role="status">
+          <p class="muted">
+            Your email address is not verified yet. Some features may ask you to confirm it.
+          </p>
+          <form method="post" action="{% url 'accounts:resend_verification' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn btn-soft">Send verification email</button>
+          </form>
+        </div>
+      {% endif %}
       {% block content %}{% endblock content %}
     </main>
   </div>

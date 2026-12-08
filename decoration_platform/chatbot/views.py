@@ -2,6 +2,7 @@ import json
 from datetime import timedelta
 
 from django.contrib import messages
+from django.db.models import Count, Exists, OuterRef
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.conf import settings
@@ -108,8 +109,17 @@ def faq_delete(request, pk):
 
 @role_required("OWNER", "ADMIN")
 def conversations(request):
-    chats = ChatSession.objects.select_related("user").prefetch_related("messages")[:100]
-    chats = [c for c in chats if c.messages.all()]
+    # Filter in SQL (Exists) and count in SQL (annotate) instead of loading
+    # every message for 100 sessions and filtering in Python.
+    chats = (
+        ChatSession.objects.select_related("user")
+        .annotate(
+            message_count=Count("messages"),
+            has_messages=Exists(ChatMessage.objects.filter(session=OuterRef("pk"))),
+        )
+        .filter(has_messages=True)
+        .order_by("-created_at")[:100]
+    )
     return render(request, "chatbot/conversations.html", {"chats": chats, "base_template": _base_template(request),
                                                            "active": "chatbot"})
 

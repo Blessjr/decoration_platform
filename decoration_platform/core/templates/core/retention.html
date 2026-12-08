@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Retention Schedule{% endblock %}
+{% block content %}
+<div class="container page" style="max-width:820px">
+  <div class="eyebrow">Legal</div>
+  <h1>Retention Schedule</h1>
+  <p class="muted small">Version {{ policy_version }}</p>
+  <div class="card stack">
+    <p>How long each kind of data is kept, and what removes it. Automated jobs run on a schedule;
+      these are maximums, not minimums.</p>
+
+    <table>
+      <thead><tr><th>Data</th><th>Kept for</th><th>Removed by</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Account profile (name, email, phone, photo)</td>
+          <td>While the account is open</td>
+          <td>Account deletion (anonymised within 24 h)</td>
+        </tr>
+        <tr>
+          <td>Bookings and their history</td>
+          <td>7 years after the event, for accounting and dispute purposes</td>
+          <td>Owner, after the retention period</td>
+        </tr>
+        <tr>
+          <td>Chat transcripts</td>
+          <td>{{ chat_retention_days }} days</td>
+          <td><code>prune_chat</code></td>
+        </tr>
+        <tr>
+          <td>Security/audit log</td>
+          <td>{{ audit_retention_days }} days</td>
+          <td><code>prune_audit_log</code></td>
+        </tr>
+        <tr>
+          <td>Rate-limit counters (hashed identifiers)</td>
+          <td>{{ throttle_retention_days }} days</td>
+          <td><code>prune_throttle</code></td>
+        </tr>
+        <tr>
+          <td>Email verification links</td>
+          <td>3 days, then the link stops working</td>
+          <td>Expiry</td>
+        </tr>
+        <tr>
+          <td>Deleted-account tombstones</td>
+          <td>Kept without personal data so old bookings stay consistent</td>
+          <td>—</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Backups</h2>
+    <p>Encrypted database backups roll off after the period stated in the deployment runbook. Data
+      removed from the live database may persist in a backup until that backup expires.</p>
+
+    <h2>Your choices</h2>
+    <p>You can <a href="{% url 'accounts:data_export' %}">export your data</a> or
+      <a href="{% url 'accounts:delete_account' %}">delete your account</a> from your profile.
+      For anything else, <a href="{% url 'core:contact' %}">contact us</a>.</p>
+  </div>
+</div>
+{% endblock %}

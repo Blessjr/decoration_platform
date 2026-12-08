@@ -1,15 +1,24 @@
 """python manage.py seed_demo  — fills the site with demo accounts, services, pictures, bookings and reviews.
 
 Safe to run more than once. Use --reset to wipe demo content first.
+
+The demo password is generated randomly per run and printed once; it is never a
+fixed value in the source. Because this command creates a superuser and known
+usernames, it refuses to run with DEBUG=False unless --force is passed.
 """
 import io
 import random
 from datetime import timedelta
+from pathlib import Path
 
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
-from PIL import Image, ImageDraw, ImageFont
+from django.utils.crypto import get_random_string
+from PIL import Image, ImageDraw, ImageFilter
 
 from accounts.models import User
 from bookings.models import Booking, Review
@@ -21,38 +30,120 @@ PALETTES = [("#f6d5c8", "#c2703d"), ("#dfe8d6", "#5c7f4c"), ("#e3d9f0", "#6b4fa0
             ("#d4e6f1", "#2e6c99"), ("#f3d3dd", "#b0476a")]
 
 
-def make_image(title, seed, size=(900, 700)):
-    """Generate a soft gradient placeholder picture (replace with real photos from the owner dashboard)."""
+def make_image(title, seed, size=(1200, 900)):
+    """Generate a soft, text-free gradient placeholder (replace with real photos from the owner dashboard).
+
+    The picture is atmosphere only: a duotone wash, blurred light blooms and a
+    gentle vignette. Titles live in the surrounding markup, never in the image.
+    """
     rnd = random.Random(seed)
     top, bottom = PALETTES[seed % len(PALETTES)]
-    img = Image.new("RGB", size, top)
-    d = ImageDraw.Draw(img)
-    c2 = tuple(int(bottom[i:i + 2], 16) for i in (1, 3, 5))
+    w, h = size
     c1 = tuple(int(top[i:i + 2], 16) for i in (1, 3, 5))
-    for y in range(size[1]):
-        t = y / size[1]
-        d.line([(0, y), (size[0], y)], fill=tuple(int(c1[k] * (1 - t) + c2[k] * t) for k in range(3)))
-    for _ in range(14):  # balloons / bokeh
-        r = rnd.randint(30, 110)
-        x, y = rnd.randint(0, size[0]), rnd.randint(0, size[1])
-        d.ellipse([x - r, y - r, x + r, y + r], outline=(255, 255, 255), width=3)
-    try:
-        font = ImageFont.load_default(size=44)
-    except TypeError:
-        font = ImageFont.load_default()
-    d.text((40, size[1] - 90), title, fill=(255, 255, 255), font=font)
+    c2 = tuple(int(bottom[i:i + 2], 16) for i in (1, 3, 5))
+
+    # Diagonal duotone wash.
+    img = Image.new("RGB", size)
+    d = ImageDraw.Draw(img)
+    for y in range(h):
+        t = y / max(h - 1, 1)
+        d.line([(0, y), (w, y)], fill=tuple(int(c1[k] * (1 - t) + c2[k] * t) for k in range(3)))
+
+    # Blurred light blooms give the image depth without drawing shapes over content.
+    bloom = Image.new("RGBA", size, (0, 0, 0, 0))
+    bd = ImageDraw.Draw(bloom)
+    for _ in range(9):
+        r = rnd.randint(int(w * .10), int(w * .28))
+        x, y = rnd.randint(-r // 2, w), rnd.randint(-r // 2, h)
+        bd.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, rnd.randint(16, 38)))
+    bloom = bloom.filter(ImageFilter.GaussianBlur(int(w * .045)))
+    img = Image.alpha_composite(img.convert("RGBA"), bloom)
+
+    # A handful of thin concentric rings read as abstract decor, never as text.
+    rings = Image.new("RGBA", size, (0, 0, 0, 0))
+    rd = ImageDraw.Draw(rings)
+    cx, cy = rnd.randint(int(w * .22), int(w * .78)), rnd.randint(int(h * .18), int(h * .62))
+    for i in range(rnd.randint(3, 5)):
+        r = int(w * rnd.uniform(.10, .30))
+        ox, oy = rnd.randint(-int(w * .18), int(w * .18)), rnd.randint(-int(h * .14), int(h * .14))
+        rd.ellipse(
+            [cx + ox - r, cy + oy - r, cx + ox + r, cy + oy + r],
+            outline=(255, 255, 255, rnd.randint(42, 96)),
+            width=max(2, int(w * rnd.uniform(.0016, .0042))),
+        )
+    r = int(w * rnd.uniform(.16, .24))
+    rd.ellipse([w * .70 - r, h * .30 - r, w * .70 + r, h * .30 + r], fill=(255, 255, 255, 14))
+    rings = rings.filter(ImageFilter.GaussianBlur(1.6))
+    img = Image.alpha_composite(img, rings)
+
+    # One soft diagonal highlight.
+    sweep = Image.new("RGBA", size, (0, 0, 0, 0))
+    ImageDraw.Draw(sweep).polygon(
+        [(w * .58, 0), (w * .80, 0), (w * .30, h), (w * .06, h)],
+        fill=(255, 255, 255, 20),
+    )
+    img = Image.alpha_composite(img, sweep.filter(ImageFilter.GaussianBlur(int(w * .06))))
+
+    # Vignette keeps the edges quiet under overlaid captions.
+    mask = Image.new("L", size, 0)
+    ImageDraw.Draw(mask).ellipse([-w * .18, -h * .28, w * 1.18, h * 1.28], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(int(w * .12)))
+    img = Image.composite(img, Image.alpha_composite(img, Image.new("RGBA", size, (22, 18, 14, 74))), mask)
+
     buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=82)
+    img.convert("RGB").save(buf, "JPEG", quality=84)
     return ContentFile(buf.getvalue())
+
+
+def real_image(rel, seed, size=(1200, 900)):
+    """Return the crawled photo at ``rel`` under ``settings.SEED_MEDIA_ROOT``.
+
+    Missing files fall back to the generated gradient placeholder, so tests and
+    fresh checkouts without the crawl still seed cleanly. The image is fully
+    loaded before returning (``format``/``width`` stay readable on the handle).
+    """
+    path = Path(settings.SEED_MEDIA_ROOT) / rel
+    if path.is_file():
+        img = Image.open(path)
+    else:
+        img = Image.open(io.BytesIO(make_image(rel, seed, size).read()))
+    img.load()
+    return img
+
+
+def image_content(img, name, max_size=None):
+    """Encode a PIL image as a named JPEG ContentFile for FileField assignment."""
+    out = img.copy()
+    if max_size:
+        out.thumbnail(max_size)
+    buf = io.BytesIO()
+    out.convert("RGB").save(buf, "JPEG", quality=88, optimize=True)
+    return ContentFile(buf.getvalue(), name=name)
 
 
 class Command(BaseCommand):
     help = "Create demo users, services, gallery items, bookings, reviews and FAQs."
 
     def add_arguments(self, parser):
-        parser.add_argument("--reset", action="store_true", help="Delete existing demo content first")
+        parser.add_argument("--reset", action="store_true", help="Delete existing demo content first (not users)")
+        parser.add_argument("--password", help="Password for the demo accounts (default: a random one, printed once)")
+        parser.add_argument("--force", action="store_true",
+                            help="Allow running with DEBUG=False (the environment must be disposable)")
 
     def handle(self, *args, **opts):
+        if not settings.DEBUG and not opts["force"]:
+            raise CommandError(
+                "seed_demo creates a superuser and demo accounts, so it is meant for development. "
+                "Run it with DEBUG=True, or pass --force if this environment is disposable."
+            )
+
+        password = opts["password"] or get_random_string(24)
+        if opts["password"]:
+            try:
+                validate_password(password)
+            except ValidationError as exc:
+                raise CommandError("The --password value does not meet the password policy: " + " ".join(exc.messages))
+
         if opts["reset"]:
             Review.objects.all().delete(); Booking.objects.all().delete()
             PortfolioItem.objects.all().delete(); Service.objects.all().delete()
@@ -64,16 +155,25 @@ class Command(BaseCommand):
         site.contact_phone = site.contact_phone or "+237 600 000 000"
         site.whatsapp = site.whatsapp or "237600000000"
         site.address = site.address or "Yaoundé, Cameroon"
+        if not site.hero_image:
+            hero = real_image("hero/hero_ballroom.jpg", seed=0)
+            site.hero_image = image_content(hero, "hero_ballroom.jpg")
         site.save()
+
+        created_users = []
 
         def user(username, role, first, last, **extra):
             u, created = User.objects.get_or_create(username=username, defaults={
-                "role": role, "first_name": first, "last_name": last, "email": f"{username}@demo.test", **extra})
+                "role": role, "first_name": first, "last_name": last, "email": f"{username}@demo.test",
+                # demo.test cannot receive mail, so do not strand these accounts
+                # behind REQUIRE_EMAIL_VERIFICATION.
+                "email_verified": True, **extra})
             if created:
-                u.set_password("Demo12345!")
+                u.set_password(password)
                 if role == "ADMIN":
                     u.is_staff = u.is_superuser = True
                 u.save()
+                created_users.append(username)
             return u
 
         user("admin", "ADMIN", "Site", "Admin")
@@ -82,31 +182,55 @@ class Command(BaseCommand):
                    for i, n in enumerate(["Grace", "Samuel", "Linda", "Paul"], start=1)]
 
         cats = {n: ServiceCategory.objects.get_or_create(name=n)[0] for n in ["Weddings", "Birthdays", "Corporate", "Home & Interior"]}
+        # Prices reflect real Cameroonian market rates (XAF), anchored on
+        # Yaoundé decorator pricing; see docs/superpowers/plans for sources.
         specs = [
-            ("Wedding Hall Decoration", "Weddings", 450000, "Full hall styling: ceiling drapes, centrepieces, stage and entrance.", "1 day setup"),
-            ("Bridal Table & Backdrop", "Weddings", 150000, "Elegant sweetheart table with floral backdrop and lighting.", "4 hours setup"),
-            ("Birthday Balloon Party", "Birthdays", 60000, "Balloon arches, themed table and photo corner for kids and adults.", "3 hours setup"),
-            ("Baby Shower Package", "Birthdays", 85000, "Soft pastel theme, dessert table, welcome sign and balloons.", "3 hours setup"),
-            ("Corporate Event Staging", "Corporate", 300000, "Branded stage, entrance arch and table dressing for launches and galas.", "1 day setup"),
-            ("Living Room Refresh", "Home & Interior", 120000, "Cushions, curtains, wall accents and plants to refresh your home.", "1–2 days"),
+            ("Wedding Hall Decoration", "Weddings", 1_250_000, "Full hall styling: ceiling drapes, centrepieces, stage and entrance.", "1 day setup"),
+            ("Corporate Event Staging", "Corporate", 600_000, "Branded stage, entrance arch and table dressing for launches and galas.", "1 day setup"),
+            ("Birthday Balloon Party", "Birthdays", 200_000, "Balloon arches, themed table and photo corner for kids and adults.", "3 hours setup"),
+            ("Children Birthday Party", "Birthdays", 250_000, "Themed kids' setup: character balloons, games corner and treat table.", "3 hours setup"),
+            ("Baby Shower Package", "Birthdays", 250_000, "Soft pastel theme, dessert table, welcome sign and balloons.", "3 hours setup"),
+            ("Living Room Refresh", "Home & Interior", 100_000, "Cushions, curtains, wall accents and plants to refresh your home.", "1–2 days"),
         ]
+        covers = {
+            "Wedding Hall Decoration": "services/wedding_hall.jpg",
+            "Corporate Event Staging": "services/corporate_event.jpg",
+            "Birthday Balloon Party": "services/birthday_party.jpg",
+            "Children Birthday Party": "services/children_birthday.jpg",
+            "Baby Shower Package": "services/baby_shower.jpg",
+            "Living Room Refresh": "services/interior_home.jpg",
+        }
         services = []
         for i, (name, cat, price, desc, dur) in enumerate(specs):
             s, created = Service.objects.get_or_create(name=name, defaults={
                 "category": cats[cat], "short_description": desc[:90], "description": desc + " Every package is customized to your Colors, theme and budget.",
                 "starting_price": price, "duration_note": dur, "is_featured": i < 3})
             if created:
-                s.cover_image.save(f"service_{i}.jpg", make_image(name, i), save=True)
+                rel = covers[name]
+                s.cover_image = image_content(real_image(rel, seed=i), Path(rel).name)
+                s.save()
             services.append(s)
 
         if not PortfolioItem.objects.exists():
-            kinds = ["IMAGE", "IMAGE", "SNAPSHOT", "IMAGE", "SNAPSHOT", "IMAGE", "IMAGE", "SNAPSHOT"]
-            titles = ["Garden wedding reception", "Pastel baby shower", "Setting up the stage (behind the scenes)", "Gold & white anniversary",
-                      "Hanging the drapes", "Kids' jungle party", "Corporate gala entrance", "Balloon arch in progress"]
-            for i, (k, t) in enumerate(zip(kinds, titles)):
+            # (media_type, title, crawled photo under SEED_MEDIA_ROOT)
+            gallery = [
+                ("IMAGE", "Garden wedding reception", "portfolio/wedding_01.jpg"),
+                ("IMAGE", "Gold & white anniversary", "portfolio/wedding_02.jpg"),
+                ("SNAPSHOT", "Setting up the stage (behind the scenes)", "portfolio/wedding_03.jpg"),
+                ("IMAGE", "Hanging the drapes", "portfolio/wedding_04.jpg"),
+                ("IMAGE", "Kids' jungle party", "portfolio/birthday_01.jpg"),
+                ("SNAPSHOT", "Pastel baby shower", "portfolio/baby_01.jpg"),
+                ("IMAGE", "Corporate gala entrance", "portfolio/corporate_01.jpg"),
+                ("IMAGE", "Living room refresh reveal", "portfolio/interior_01.jpg"),
+            ]
+            for i, (k, t, rel) in enumerate(gallery):
+                img = real_image(rel, seed=i + 2)
+                name = Path(rel).name
                 item = PortfolioItem(title=t, media_type=k, service=services[i % len(services)], created_by=owner,
-                                     description="Demo picture — replace it with your real photos from the Owner dashboard.")
-                item.media_file.save(f"demo_{i}.jpg", make_image(t, i + 2, (900, 600 + (i % 3) * 120)), save=True)
+                                     description="Real setup by our team — book a similar look for your event.")
+                item.media_file.save(name, image_content(img, name), save=False)
+                item.thumbnail.save(f"thumb_{name}",
+                                    image_content(img, f"thumb_{name}", max_size=(600, 450)), save=True)
 
         if not FAQ.objects.exists():
             FAQ.objects.bulk_create([
@@ -140,4 +264,11 @@ class Command(BaseCommand):
                     "owner_reply": "Thank you so much, it was a pleasure!" if rating == 5 else ""})
 
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
-        self.stdout.write("Logins (password for all: Demo12345!):  admin / owner / client1 … client4")
+        if created_users:
+            self.stdout.write(f"Demo logins: admin / owner / client1 … client4  (password: {password})")
+            self.stdout.write("Store that password now — it is not saved anywhere and will not be shown again.")
+        else:
+            self.stdout.write("Demo accounts already existed; their passwords were left unchanged.")
+        self.stdout.write(self.style.WARNING(
+            "Demo accounts and content are for development only. Delete them before launch "
+            "(seed_demo --reset removes content but never users)."))

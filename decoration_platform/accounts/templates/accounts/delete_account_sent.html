@@ -1,0 +1,16 @@
+{% extends base_template %}
+{% block page_title %}Check your email{% endblock %}
+{% block content %}
+<div class="card card--medium">
+  <h2>Check your email</h2>
+  <p class="muted">
+    If that address is confirmed, a message with a deletion link is on its way. Open it within
+    24 hours while signed in to finish closing the account.
+  </p>
+  <p class="muted">
+    Nothing has changed yet. If you did not ask for this, ignore the message and your account
+    stays as it is.
+  </p>
+  <p><a class="btn btn-soft" href="{% url 'accounts:profile' %}">Back to profile</a></p>
+</div>
+{% endblock %}

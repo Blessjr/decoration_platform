@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Two-step verification{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="auth-wrap signup-wrap">
+    <div class="signup-card">
+      <div class="signup-header">
+        <span class="signup-icon" aria-hidden="true">{% include "partials/icon.html" with icon="shield" %}</span>
+        <h1>Two-step verification</h1>
+        <p class="signup-subtitle">
+          Enter the 6-digit code from the authenticator app for <strong>{{ username }}</strong>.
+        </p>
+      </div>
+      <form method="post" class="signup-form">
+        {% csrf_token %}
+        {% include "partials/form_fields.html" with form=form %}
+        <button class="btn btn-brand btn-block signup-submit">Verify and sign in</button>
+      </form>
+
+      {% if recovery_available %}
+      <details class="muted">
+        <summary>Lost your authenticator app? Use a recovery code</summary>
+        <p>Each recovery code signs you in once and then stops working.</p>
+        <form method="post" class="signup-form">
+          {% csrf_token %}
+          <input type="hidden" name="mode" value="recovery">
+          {% include "partials/form_fields.html" with form=recovery_form %}
+          <button class="btn btn-soft btn-block">Sign in with a recovery code</button>
+        </form>
+      </details>
+      {% endif %}
+
+      <p class="signup-footer">
+        <a href="{% url 'accounts:login' %}">Back to sign in</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

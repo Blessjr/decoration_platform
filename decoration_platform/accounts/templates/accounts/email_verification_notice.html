@@ -1,0 +1,16 @@
+{% extends base_template %}
+{% block page_title %}Verify your email{% endblock %}
+{% block content %}
+<div class="card card--medium">
+  <h2>Verify your email address</h2>
+  <p class="muted">
+    We sent a verification link to <strong>{{ user.email }}</strong>.
+    Open it to finish setting up your account.
+  </p>
+  <form method="post" action="{% url 'accounts:resend_verification' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button class="btn btn-brand">Send the link again</button>
+  </form>
+</div>
+{% endblock %}
