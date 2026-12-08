@@ -9,6 +9,7 @@ usernames, it refuses to run with DEBUG=False unless --force is passed.
 import io
 import random
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
@@ -94,6 +95,32 @@ def make_image(title, seed, size=(1200, 900)):
     return ContentFile(buf.getvalue())
 
 
+def real_image(rel, seed, size=(1200, 900)):
+    """Return the crawled photo at ``rel`` under ``settings.SEED_MEDIA_ROOT``.
+
+    Missing files fall back to the generated gradient placeholder, so tests and
+    fresh checkouts without the crawl still seed cleanly. The image is fully
+    loaded before returning (``format``/``width`` stay readable on the handle).
+    """
+    path = Path(settings.SEED_MEDIA_ROOT) / rel
+    if path.is_file():
+        img = Image.open(path)
+    else:
+        img = Image.open(io.BytesIO(make_image(rel, seed, size).read()))
+    img.load()
+    return img
+
+
+def image_content(img, name, max_size=None):
+    """Encode a PIL image as a named JPEG ContentFile for FileField assignment."""
+    out = img.copy()
+    if max_size:
+        out.thumbnail(max_size)
+    buf = io.BytesIO()
+    out.convert("RGB").save(buf, "JPEG", quality=88, optimize=True)
+    return ContentFile(buf.getvalue(), name=name)
+
+
 class Command(BaseCommand):
     help = "Create demo users, services, gallery items, bookings, reviews and FAQs."
 
@@ -128,6 +155,9 @@ class Command(BaseCommand):
         site.contact_phone = site.contact_phone or "+237 600 000 000"
         site.whatsapp = site.whatsapp or "237600000000"
         site.address = site.address or "Yaoundé, Cameroon"
+        if not site.hero_image:
+            hero = real_image("hero/hero_ballroom.jpg", seed=0)
+            site.hero_image = image_content(hero, "hero_ballroom.jpg")
         site.save()
 
         created_users = []
@@ -152,31 +182,55 @@ class Command(BaseCommand):
                    for i, n in enumerate(["Grace", "Samuel", "Linda", "Paul"], start=1)]
 
         cats = {n: ServiceCategory.objects.get_or_create(name=n)[0] for n in ["Weddings", "Birthdays", "Corporate", "Home & Interior"]}
+        # Prices reflect real Cameroonian market rates (XAF), anchored on
+        # Yaoundé decorator pricing; see docs/superpowers/plans for sources.
         specs = [
-            ("Wedding Hall Decoration", "Weddings", 450000, "Full hall styling: ceiling drapes, centrepieces, stage and entrance.", "1 day setup"),
-            ("Bridal Table & Backdrop", "Weddings", 150000, "Elegant sweetheart table with floral backdrop and lighting.", "4 hours setup"),
-            ("Birthday Balloon Party", "Birthdays", 60000, "Balloon arches, themed table and photo corner for kids and adults.", "3 hours setup"),
-            ("Baby Shower Package", "Birthdays", 85000, "Soft pastel theme, dessert table, welcome sign and balloons.", "3 hours setup"),
-            ("Corporate Event Staging", "Corporate", 300000, "Branded stage, entrance arch and table dressing for launches and galas.", "1 day setup"),
-            ("Living Room Refresh", "Home & Interior", 120000, "Cushions, curtains, wall accents and plants to refresh your home.", "1–2 days"),
+            ("Wedding Hall Decoration", "Weddings", 1_250_000, "Full hall styling: ceiling drapes, centrepieces, stage and entrance.", "1 day setup"),
+            ("Corporate Event Staging", "Corporate", 600_000, "Branded stage, entrance arch and table dressing for launches and galas.", "1 day setup"),
+            ("Birthday Balloon Party", "Birthdays", 200_000, "Balloon arches, themed table and photo corner for kids and adults.", "3 hours setup"),
+            ("Children Birthday Party", "Birthdays", 250_000, "Themed kids' setup: character balloons, games corner and treat table.", "3 hours setup"),
+            ("Baby Shower Package", "Birthdays", 250_000, "Soft pastel theme, dessert table, welcome sign and balloons.", "3 hours setup"),
+            ("Living Room Refresh", "Home & Interior", 100_000, "Cushions, curtains, wall accents and plants to refresh your home.", "1–2 days"),
         ]
+        covers = {
+            "Wedding Hall Decoration": "services/wedding_hall.jpg",
+            "Corporate Event Staging": "services/corporate_event.jpg",
+            "Birthday Balloon Party": "services/birthday_party.jpg",
+            "Children Birthday Party": "services/children_birthday.jpg",
+            "Baby Shower Package": "services/baby_shower.jpg",
+            "Living Room Refresh": "services/interior_home.jpg",
+        }
         services = []
         for i, (name, cat, price, desc, dur) in enumerate(specs):
             s, created = Service.objects.get_or_create(name=name, defaults={
                 "category": cats[cat], "short_description": desc[:90], "description": desc + " Every package is customized to your Colors, theme and budget.",
                 "starting_price": price, "duration_note": dur, "is_featured": i < 3})
             if created:
-                s.cover_image.save(f"service_{i}.jpg", make_image(name, i), save=True)
+                rel = covers[name]
+                s.cover_image = image_content(real_image(rel, seed=i), Path(rel).name)
+                s.save()
             services.append(s)
 
         if not PortfolioItem.objects.exists():
-            kinds = ["IMAGE", "IMAGE", "SNAPSHOT", "IMAGE", "SNAPSHOT", "IMAGE", "IMAGE", "SNAPSHOT"]
-            titles = ["Garden wedding reception", "Pastel baby shower", "Setting up the stage (behind the scenes)", "Gold & white anniversary",
-                      "Hanging the drapes", "Kids' jungle party", "Corporate gala entrance", "Balloon arch in progress"]
-            for i, (k, t) in enumerate(zip(kinds, titles)):
+            # (media_type, title, crawled photo under SEED_MEDIA_ROOT)
+            gallery = [
+                ("IMAGE", "Garden wedding reception", "portfolio/wedding_01.jpg"),
+                ("IMAGE", "Gold & white anniversary", "portfolio/wedding_02.jpg"),
+                ("SNAPSHOT", "Setting up the stage (behind the scenes)", "portfolio/wedding_03.jpg"),
+                ("IMAGE", "Hanging the drapes", "portfolio/wedding_04.jpg"),
+                ("IMAGE", "Kids' jungle party", "portfolio/birthday_01.jpg"),
+                ("SNAPSHOT", "Pastel baby shower", "portfolio/baby_01.jpg"),
+                ("IMAGE", "Corporate gala entrance", "portfolio/corporate_01.jpg"),
+                ("IMAGE", "Living room refresh reveal", "portfolio/interior_01.jpg"),
+            ]
+            for i, (k, t, rel) in enumerate(gallery):
+                img = real_image(rel, seed=i + 2)
+                name = Path(rel).name
                 item = PortfolioItem(title=t, media_type=k, service=services[i % len(services)], created_by=owner,
-                                     description="Demo picture — replace it with your real photos from the Owner dashboard.")
-                item.media_file.save(f"demo_{i}.jpg", make_image(t, i + 2, (900, 600 + (i % 3) * 120)), save=True)
+                                     description="Real setup by our team — book a similar look for your event.")
+                item.media_file.save(name, image_content(img, name), save=False)
+                item.thumbnail.save(f"thumb_{name}",
+                                    image_content(img, f"thumb_{name}", max_size=(600, 450)), save=True)
 
         if not FAQ.objects.exists():
             FAQ.objects.bulk_create([

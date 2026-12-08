@@ -252,6 +252,9 @@ STATICFILES_DIRS = [BASE_DIR / "static"] + (
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = os.getenv("MEDIA_URL", ASSET_BASE + "media/")
 MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "assets" / "media"))
+# Read-only source of crawled demo imagery for seed_demo; distinct from
+# MEDIA_ROOT so tests can redirect writes without losing the crawl source.
+SEED_MEDIA_ROOT = Path(os.getenv("SEED_MEDIA_ROOT", BASE_DIR / "assets" / "media"))
 
 # Content-hashed static filenames (collectstatic rewrites references), so the
 # proxy/CDN can cache /static/ for a year. Tests set DEBUG=False, so the

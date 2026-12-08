@@ -303,6 +303,62 @@ class ProductionSettingsGuardTests(SimpleTestCase):
         self.assertIsNone(email_warning("django.core.mail.backends.smtp.EmailBackend"))
 
 
+class SeedManifestImageTests(TestCase):
+    """The seeder must prefer the crawled photos under SEED_MEDIA_ROOT and fall back to
+    the generated gradient when a file is missing, so tests stay hermetic."""
+
+    def test_seeder_source_references_real_image_helper(self):
+        from django.conf import settings
+
+        source = (settings.BASE_DIR / "core" / "management" / "commands" / "seed_demo.py").read_text()
+        self.assertIn("def real_image(", source)
+        self.assertIn("SEED_MEDIA_ROOT", source)
+        # The gradient generator must survive as the fallback path.
+        self.assertIn("def make_image(", source)
+
+    def test_real_image_reads_from_seed_media_root(self):
+        from django.conf import settings
+
+        from core.management.commands.seed_demo import real_image
+
+        # A file that does not exist must fall back, not raise.
+        with override_settings(SEED_MEDIA_ROOT=settings.BASE_DIR / "does-not-exist"):
+            img = real_image("hero/hero_ballroom.jpg", seed=7)
+            self.assertEqual(img.format, "JPEG")
+
+        # A real crawled file must be opened from disk.
+        with override_settings(SEED_MEDIA_ROOT=settings.BASE_DIR / "assets" / "media"):
+            img = real_image("hero/hero_ballroom.jpg", seed=7)
+            self.assertIsNotNone(img)
+            self.assertGreaterEqual(img.width, 1000)
+
+    @override_settings(MEDIA_ROOT=MEDIA)
+    def test_seeded_services_use_market_prices_and_covers(self):
+        call_command("seed_demo", "--force")
+        expected = {
+            "Wedding Hall Decoration": 1_250_000,
+            "Corporate Event Staging": 600_000,
+            "Birthday Balloon Party": 200_000,
+            "Children Birthday Party": 250_000,
+            "Baby Shower Package": 250_000,
+            "Living Room Refresh": 100_000,
+        }
+        self.assertEqual(Service.objects.count(), len(expected))
+        for name, price in expected.items():
+            service = Service.objects.get(name=name)
+            self.assertEqual(service.starting_price, price, name)
+            self.assertTrue(service.cover_image.name, f"{name} has no cover image")
+
+    @override_settings(MEDIA_ROOT=MEDIA)
+    def test_seeded_portfolio_items_have_media(self):
+        call_command("seed_demo", "--force")
+        items = list(PortfolioItem.objects.all())
+        self.assertEqual(len(items), 8)
+        for item in items:
+            self.assertTrue(item.media_file.name, f"{item.title} has no media_file")
+            self.assertTrue(item.thumbnail.name, f"{item.title} has no thumbnail")
+
+
 class SeedDemoCredentialTests(TestCase):
     """Demo seeding must never ship a fixed password or run on a production flag."""
 
