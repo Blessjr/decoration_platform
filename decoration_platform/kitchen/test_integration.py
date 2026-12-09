@@ -17,7 +17,7 @@ class SharedDashboardKitchenIntegrationTests(TestCase):
                 self.client.force_login(user)
                 response = self.client.get(shared_url)
                 self.assertEqual(response.status_code, 200)
-                content = response.content.decode(); self.assertIn("Imma's Exotic Kitchen", content); self.assertIn("Back", content); self.assertIn(reverse("kitchen:kitchen_dispatch"), content); self.assertIn("back-navigation.js", content)
+                content = response.content.decode(); self.assertIn("Imma's Exotic Kitchen", content); self.assertIn("Back", content); self.assertIn(reverse("kitchen:kitchen_dispatch"), content); self.assertRegex(content, r"back-navigation(?:\.[a-f0-9]+)?\.js")
                 dispatched = self.client.get(reverse("kitchen:kitchen_dispatch"))
                 self.assertRedirects(dispatched, kitchen_url, fetch_redirect_response=False)
                 kitchen = self.client.get(kitchen_url); self.assertEqual(kitchen.status_code, 200); self.assertIn("Back", kitchen.content.decode())

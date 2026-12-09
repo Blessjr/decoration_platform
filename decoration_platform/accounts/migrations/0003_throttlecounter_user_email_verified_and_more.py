@@ -19,6 +19,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('accounts', '0002_alter_user_avatar'),
+        ('accounts', '0003_passwordresetotp'),
     ]
 
     operations = [

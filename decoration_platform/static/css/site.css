@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    Decoration Platform — design system
    --------------------------------------------------------------------------
    One stylesheet for the public site and the three dashboards.
@@ -339,8 +339,9 @@ body[data-portal="public"] > #main { flex: 1 0 auto; }
 .btn .icon { width: 1.05em; height: 1.05em; }
 
 .btn-brand {
+  color:#252525;
   --btn-bg: var(--brand);
-  --btn-fg: var(--brand-contrast, #fff);
+  --btn-fg: #252525;
   box-shadow: var(--shadow-brand), inset 0 1px 0 rgba(255, 255, 255, .22);
 }
 .btn-brand:hover {
@@ -1685,7 +1686,7 @@ body[data-portal="admin"] .topbar { background: #f8fafc; border-color: #e2e8f0; 
 .timeline li::before { content:""; position:absolute; left:-5px; top:.95rem; width:8px; height:8px; border-radius:50%; background:var(--portal-accent,var(--brand)); }
 .timeline .when { display:block; font-size:.78rem; color:var(--muted); }
 
-/* ---------- Imma's Exortic Kitchen: separate professional kitchen-space site ---------- */
+/* ---------- Imma's Exotic Kitchen: separate professional kitchen-space site ---------- */
 /* Owner Dark Green #153B2E + Warm Gold #C5A46D; Client Blue #1D4ED8 + Light Gray; Admin Navy + Purple. */
 .kitchen-hero { position:relative; padding: clamp(3rem,8vw,6rem) 0; background: radial-gradient(circle at 15% 20%, color-mix(in srgb,var(--kitchen-gold,#C5A46D) 28%, transparent), transparent 45%), linear-gradient(135deg,#f8f3e8,#fbf6ee 55%, color-mix(in srgb,#153B2E 16%,#fbf6ee)); overflow:hidden; }
 .kitchen-hero__inner { max-width:900px; }
@@ -1726,7 +1727,7 @@ body[data-portal="kitchen-admin"] .stat.hl { background:#0F172A; }
 @media (max-width: 900px) { .kitchen-detail-grid { grid-template-columns:1fr; } .kitchen-book-aside { position:static; } }
 @media (max-width: 560px) { .kitchen-hero { padding:2.5rem 0; } .kitchen-hero__actions .btn { width:100%; } }
 
-/* Imma's Exortic Kitchen — richer attractive landing + shared-account login */
+/* Imma's Exotic Kitchen — richer attractive landing + shared-account login */
 .kitchen-hero { background: radial-gradient(circle at 85% 15%, color-mix(in srgb,#C5A46D 34%, transparent), transparent 40%), radial-gradient(circle at 12% 22%, color-mix(in srgb,#153B2E 18%, transparent), transparent 38%), linear-gradient(135deg,#fbf3e4,#fbf6ee 50%, color-mix(in srgb,#153B2E 18%,#fbf6ee)); }
 .kitchen-hero__inner { max-width: 980px; }
 .kitchen-hero h1 { font-size: clamp(2.6rem, 7vw, 5.2rem); letter-spacing:-.03em; }
@@ -1933,3 +1934,5 @@ body[data-portal="kitchen-client"] .food-contact-band p.muted { color:#d8e4da; }
 /* Kitchen-scoped WCAG contrast for inherited shared buttons */
 body[data-portal^="kitchen"] .btn-brand { --btn-bg:#153B2E; --btn-fg:#F8F5EF; }
 body[data-portal^="kitchen"] .btn-brand:hover { background:#0f3327; color:#fff; }
+
+.footer-contact a.btn-brand { color:#252525 !important; }

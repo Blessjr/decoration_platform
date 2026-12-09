@@ -67,7 +67,7 @@ class PasswordResetTests(TestCase):
         )
 
     def test_reset_link_changes_the_password(self):
-        response = self.client.post(reverse("accounts:password_reset"), {"email": "cli@example.com"})
+        response = self.client.post(reverse("accounts:password_reset_django"), {"email": "cli@example.com"})
         self.assertRedirects(response, reverse("accounts:password_reset_done"))
         self.assertEqual(len(mail.outbox), 1)
 
@@ -86,15 +86,15 @@ class PasswordResetTests(TestCase):
         self.assertTrue(self.user.check_password(new_password))
 
     def test_unknown_email_gets_the_same_response(self):
-        response = self.client.post(reverse("accounts:password_reset"), {"email": "nobody@example.com"})
+        response = self.client.post(reverse("accounts:password_reset_django"), {"email": "nobody@example.com"})
         self.assertRedirects(response, reverse("accounts:password_reset_done"))
         self.assertEqual(len(mail.outbox), 0)
 
     def test_reset_requests_are_rate_limited(self):
         for _ in range(5):
-            self.client.post(reverse("accounts:password_reset"), {"email": "cli@example.com"})
+            self.client.post(reverse("accounts:password_reset_django"), {"email": "cli@example.com"})
         self.assertEqual(len(mail.outbox), 5)
-        self.client.post(reverse("accounts:password_reset"), {"email": "cli@example.com"})
+        self.client.post(reverse("accounts:password_reset_django"), {"email": "cli@example.com"})
         self.assertEqual(len(mail.outbox), 5)
 
 
@@ -337,10 +337,10 @@ class EmailFlowEndToEndTests(TestCase):
 
     def test_reset_email_carries_the_configured_sender(self):
         user = User.objects.create_user("send", password=PASSWORD, email="send@example.com", email_verified=True)
-        self.client.post(reverse("accounts:password_reset"), {"email": user.email})
+        self.client.post(reverse("accounts:password_reset_django"), {"email": user.email})
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].from_email, settings.DEFAULT_FROM_EMAIL)
-        self.assertIn("/accounts/password-reset/", mail.outbox[0].body)
+        self.assertIn("/accounts/password-reset-django/", mail.outbox[0].body)
 
 
 class RecoveryCodeTests(TestCase):

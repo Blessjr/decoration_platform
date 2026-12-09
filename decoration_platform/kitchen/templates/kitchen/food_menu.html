@@ -1,4 +1,4 @@
-{% extends "kitchen/food_base.html" %}
+﻿{% extends "kitchen/food_base.html" %}
 {% block title %}Our Menu · IMMA'S EXOTIC KITCHEN{% endblock %}
 {% block meta_description %}Browse real meals + categories. Search + filter by price, dietary preference + availability; customize + order.{% endblock %}
 {% block content %}
@@ -7,3 +7,4 @@
 {% if meals %}<div class="food-grid">{% for meal in meals %}{% include "kitchen/_food_card.html" with meal=meal %}{% endfor %}</div>{% else %}<div class="empty card"><h2>No meals match</h2><p>Try clearing filters. Published meals appear only when kitchen owner adds them.</p><a class="btn btn-brand" href="{% url 'kitchen:menu' %}">Clear filters</a></div>{% endif %}
 {% if page.has_previous or page.has_next %}<nav class="pagination" aria-label="Menu pages">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
 {% endblock %}
+{% block portal %}kitchen-client{% endblock %}

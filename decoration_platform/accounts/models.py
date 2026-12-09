@@ -1,4 +1,4 @@
-from django.contrib.auth.models import AbstractUser
+﻿from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -140,3 +140,24 @@ class RecoveryCode(models.Model):
     def __str__(self):
         state = "used" if self.used_at else "unused"
         return f"recovery code for user {self.user_id} ({state})"
+
+
+class PasswordResetOTP(models.Model):
+    """One-time password (OTP) for email-based password recovery."""
+
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="password_reset_otps")
+    email = models.EmailField()
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveIntegerField(default=0)
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=["user", "used"], name="otp_user_used_idx")]
+
+    MAX_ATTEMPTS = 5
+
+    def is_expired(self):
+        return timezone.now() >= self.expires_at
