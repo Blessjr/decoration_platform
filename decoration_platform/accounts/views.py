@@ -329,13 +329,21 @@ def register_view(request):
                 from kitchen.sync import sync_to_kitchen
                 sync_to_kitchen(user, source="decoration")
                 consent.record(user, request=request)
-                emails.send_verification_email(request, user)
+                verification_email_sent = emails.send_verification_email(request, user)
+                request.session["verification_email_sent"] = verification_email_sent
                 auth_login(request, user)
-                messages.success(
-                    request,
-                    "Welcome! Your account has been created. "
-                    "Check your email to verify your address.",
-                )
+                if verification_email_sent:
+                    messages.success(
+                        request,
+                        "Welcome! Your account has been created. "
+                        "Check your email to verify your address.",
+                    )
+                else:
+                    messages.error(
+                        request,
+                        "Your account has been created, but we could not send the verification email. "
+                        "Request another email.",
+                    )
                 return redirect("accounts:dashboard")
     return render(request, "accounts/register.html", {"form": form})
 
@@ -383,10 +391,15 @@ def resend_verification(request):
 def email_verification_notice(request):
     if request.user.email_verified:
         return redirect("accounts:dashboard")
+    verification_email_sent = request.session.pop("verification_email_sent", True)
     return render(
         request,
         "accounts/email_verification_notice.html",
-        {"base_template": _base_template(request.user), "active": ""},
+        {
+            "base_template": _base_template(request.user),
+            "active": "",
+            "verification_email_sent": verification_email_sent,
+        },
     )
 
 

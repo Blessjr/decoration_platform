@@ -1,5 +1,7 @@
 import time
 
+from unittest import mock
+
 import pyotp
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -313,6 +315,21 @@ class EmailFlowEndToEndTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.email_verified)
         self.assertEqual(self.client.get(reverse("client_portal:dashboard")).status_code, 200)
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
+    def test_registration_reports_verification_email_send_failure(self):
+        with mock.patch.object(emails, "send_verification_email", return_value=False):
+            response = self.client.post(reverse("accounts:register"), self.REGISTER, follow=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "could not send")
+        self.assertContains(response, "Request another email")
+        self.assertNotContains(response, "We sent a verification link to")
+        self.assertNotContains(response, "Check your email to verify your address.")
+        self.assertContains(response, reverse("accounts:resend_verification"))
+        user = User.objects.get(username="newbie")
+        self.assertFalse(user.email_verified)
+        self.assertEqual(self.client.session.get("_auth_user_id"), str(user.pk))
 
     @override_settings(EMAIL_VERIFICATION_MAX_AGE=-1)
     def test_expired_verification_link_is_rejected(self):
