@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 
+from core import views
 from core.sitemaps import ServiceSitemap, StaticViewSitemap
 
 sitemaps = {
@@ -12,6 +13,8 @@ sitemaps = {
 }
 
 urlpatterns = [
+    path("healthz/", views.healthz, name="healthz"),
+    path("csp-report/", views.csp_report, name="csp_report"),
     path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="sitemap"),
     path("django-admin/", admin.site.urls),          # raw Django database admin (superusers only)
     path("accounts/", include("accounts.urls")),

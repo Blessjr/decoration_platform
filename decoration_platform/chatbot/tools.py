@@ -133,7 +133,7 @@ def execute_tool(name, args, user):
 
 def _dispatch(name, args, user):
     from bookings.models import Booking, Review
-    from catalog.models import Service, ServiceCategory
+    from catalog.models import Service
     from chatbot.models import FAQ
     from core.models import SiteSettings
 

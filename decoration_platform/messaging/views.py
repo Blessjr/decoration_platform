@@ -82,7 +82,6 @@ def send(request, pk):
         flash.error(request, "Please enter a message.")
         return redirect("messaging:thread", pk=pk)
     Message.objects.create(conversation=conversation, sender=user, body=body)
-    conversation.updated_at = conversation.updated_at  # noop; auto_now updates on save
     conversation.save(update_fields=["updated_at"])
     # notify the other side
     recipients = []

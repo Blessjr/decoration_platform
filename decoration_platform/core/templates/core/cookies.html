@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Cookie Notice{% endblock %}
+{% block content %}
+<div class="container page" style="max-width:820px">
+  <div class="eyebrow">Legal</div>
+  <h1>Cookie Notice</h1>
+  <p class="muted small">Version {{ policy_version }}</p>
+  <div class="card stack">
+    <p>{{ site.site_name }} sets only the cookies needed to run the site. We do not use advertising,
+      cross-site tracking or third-party analytics cookies, so there is no consent banner to click.</p>
+
+    <h2>Essential cookies</h2>
+    <table>
+      <thead><tr><th>Cookie</th><th>Purpose</th><th>Lifetime</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>sessionid</code></td>
+          <td>Keeps you signed in and stores the short-lived two-step sign-in challenge. HttpOnly and SameSite.</td>
+          <td>2 weeks, or until you sign out</td>
+        </tr>
+        <tr>
+          <td><code>csrftoken</code></td>
+          <td>Protects forms from cross-site request forgery. Not readable by other sites.</td>
+          <td>1 year</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Local storage</h2>
+    <p>The site does not write application data to your browser's local storage. The chat widget keeps
+      its thread on the server against your session, not in the browser.</p>
+
+    <h2>If you block cookies</h2>
+    <p>Signing in, booking, reviewing and messaging all need the session cookie. Blocking essential
+      cookies will stop those features from working; browsing public pages still works.</p>
+
+    <h2>Changes</h2>
+    <p>If we ever add a non-essential cookie we will update this notice, bump its version and ask for
+      consent before setting it. Questions? <a href="{% url 'core:contact' %}">Contact us</a>.</p>
+  </div>
+</div>
+{% endblock %}

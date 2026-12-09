@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
@@ -74,6 +76,10 @@ class SecurityHeadersMiddleware:
             directives.append("script-src 'self' 'unsafe-inline'")
         else:
             directives.append("script-src 'self'")
+        report_uri = getattr(settings, "CSP_REPORT_URI", "")
+        if report_uri:
+            directives.append(f"report-uri {report_uri}")
+            directives.append("report-to csp-endpoint")
         if not settings.DEBUG:
             directives.append("upgrade-insecure-requests")
         return "; ".join(directives)
@@ -84,6 +90,23 @@ class SecurityHeadersMiddleware:
             response.headers.setdefault(
                 "Content-Security-Policy", self._content_security_policy(request)
             )
+            report_uri = getattr(settings, "CSP_REPORT_URI", "")
+            if report_uri:
+                # Reporting-Endpoints/report-to for modern browsers, Report-To
+                # as the legacy fallback for report-uri alone.
+                response.headers.setdefault(
+                    "Reporting-Endpoints", f'csp-endpoint="{report_uri}"'
+                )
+                response.headers.setdefault(
+                    "Report-To",
+                    json.dumps(
+                        {
+                            "group": "csp-endpoint",
+                            "max_age": 2592000,
+                            "endpoints": [{"url": report_uri}],
+                        }
+                    ),
+                )
         response.headers.setdefault(
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=(), payment=(), usb=()",

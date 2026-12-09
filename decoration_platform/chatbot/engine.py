@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 
 from django.conf import settings
+from django.core.cache import cache
 from django.urls import reverse
 
 from catalog.models import Service
@@ -181,10 +182,62 @@ def build_context(user=None):
     )
 
 
-def _post_json(url, headers, payload, timeout=15):
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", **headers})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (fixed https URLs)
-        return json.loads(resp.read().decode())
+# Circuit breaker: after this many consecutive provider failures the AI path is
+# skipped for a cooldown, so every chat message does not wait on a dead provider.
+AI_FAILURE_KEY = "chatbot.ai.failures"
+AI_OPEN_KEY = "chatbot.ai.open"
+
+
+def ai_circuit_open() -> bool:
+    return bool(cache.get(AI_OPEN_KEY))
+
+
+def _note_ai_failure():
+    try:
+        failures = cache.get(AI_FAILURE_KEY, 0)
+        failures = failures + 1 if isinstance(failures, int) else 1
+        ttl = settings.CHATBOT_AI_COOLDOWN_SECONDS * 10
+        cache.set(AI_FAILURE_KEY, failures, ttl)
+        if failures >= settings.CHATBOT_AI_FAILURE_THRESHOLD:
+            cache.set(AI_OPEN_KEY, True, settings.CHATBOT_AI_COOLDOWN_SECONDS)
+            logger.warning("AI circuit opened after %s consecutive failures", failures)
+    except Exception:  # a cache outage must never break the chat
+        logger.debug("Could not record AI failure", exc_info=True)
+
+
+def _note_ai_success():
+    try:
+        cache.delete(AI_FAILURE_KEY)
+        cache.delete(AI_OPEN_KEY)
+    except Exception:
+        logger.debug("Could not clear AI failure counter", exc_info=True)
+
+
+def _post_json(url, headers, payload, timeout=15, attempts=2):
+    """POST JSON, retrying once on a timeout, connection error or 5xx.
+
+    A 4xx is a client/credential problem and is not retried: the breaker will
+    open after a few of those instead of hammering the provider.
+    """
+    last_error = None
+    for attempt in range(attempts):
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", **headers},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (fixed https URLs)
+                return json.loads(resp.read().decode())
+        except urllib.error.HTTPError as exc:
+            last_error = exc
+            if exc.code < 500 or attempt == attempts - 1:
+                raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_error = exc
+            if attempt == attempts - 1:
+                raise
+    raise last_error
 
 
 def _user_content(question, image):
@@ -308,13 +361,15 @@ def _openai(system, cleaned, user_content, user, ai_tools):
     return None
 
 def answer(question, history=(), user=None, image=None):
-    if settings.ANTHROPIC_API_KEY or settings.OPENAI_API_KEY:
+    if (settings.ANTHROPIC_API_KEY or settings.OPENAI_API_KEY) and not ai_circuit_open():
         text = ai_answer(question, list(history), user=user, image=image)
         if text:
+            _note_ai_success()
             local = local_answer(question)
             # attach helpful links from the local engine when it recognised something concrete
             links = local["links"] if local["source"] in ("service", "intent") else []
             return {"reply": text, "source": "ai", "links": links}
+        _note_ai_failure()
     return local_answer(question)
 
 

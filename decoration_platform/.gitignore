@@ -3,10 +3,16 @@ __pycache__/
 *.pyc
 db.sqlite3
 .env
-media/
+/media/
 staticfiles/
+
+# Seed-generated copies inside assets/media; crawled sources stay tracked.
+assets/media/branding/
+assets/media/portfolio/thumbs/
+assets/media/**/*_???????.jpg
 .DS_Store
-
 kitchen_db.sqlite3
-
 kitchen_backups/
+.vercel
+.env*
+!.env.example

@@ -1,11 +1,12 @@
 from django import forms
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.forms import PasswordResetForm, UserCreationForm
 from django.contrib.auth.password_validation import validate_password
 from django.utils.safestring import mark_safe
 
 from core.images import optimize_image
 
 from .models import User
+from .recovery import normalize
 
 
 class RegisterForm(UserCreationForm):
@@ -37,6 +38,14 @@ class RegisterForm(UserCreationForm):
         fields = ("username", "first_name", "last_name", "email", "phone", "password1", "password2")
         widgets = {"username": forms.TextInput(attrs={"autocomplete": "username"})}
 
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email and User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError(
+                "An account with this email address already exists. Sign in or reset its password."
+            )
+        return email
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["password1"].widget.attrs["autocomplete"] = "new-password"
@@ -53,10 +62,114 @@ class RegisterForm(UserCreationForm):
         return user
 
 
+class StyledPasswordResetForm(PasswordResetForm):
+    """Same enumeration-safe behaviour as Django's form, with our widget attrs."""
+
+    email = forms.EmailField(
+        max_length=254,
+        label="Email address",
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "placeholder": "you@example.com"}),
+    )
+
+
+class TwoFactorForm(forms.Form):
+    code = forms.CharField(
+        max_length=8,
+        label="Authentication code",
+        widget=forms.TextInput(
+            attrs={
+                "inputmode": "numeric",
+                "autocomplete": "one-time-code",
+                "autocapitalize": "off",
+                "spellcheck": "false",
+                "placeholder": "123456",
+            }
+        ),
+    )
+
+    def clean_code(self):
+        code = self.cleaned_data["code"].strip().replace(" ", "").replace("-", "")
+        if not code.isdigit() or len(code) != 6:
+            raise forms.ValidationError("Enter the 6-digit code from your authenticator app.")
+        return code
+
+
+class TwoFactorDisableForm(forms.Form):
+    password = forms.CharField(
+        label="Current password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+    code = forms.CharField(
+        max_length=8,
+        label="Authentication code",
+        widget=forms.TextInput(
+            attrs={"inputmode": "numeric", "autocomplete": "one-time-code", "placeholder": "123456"}
+        ),
+    )
+
+    def clean_code(self):
+        code = self.cleaned_data["code"].strip().replace(" ", "").replace("-", "")
+        if not code.isdigit() or len(code) != 6:
+            raise forms.ValidationError("Enter the 6-digit code from your authenticator app.")
+        return code
+
+
+class RecoveryCodeForm(forms.Form):
+    """Second-factor fallback: one of the single-use codes issued at enrolment."""
+
+    recovery_code = forms.CharField(
+        max_length=20,
+        label="Recovery code",
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "off",
+                "autocapitalize": "characters",
+                "spellcheck": "false",
+                "placeholder": "ABCDE-23456",
+            }
+        ),
+    )
+
+    def clean_recovery_code(self):
+        code = normalize(self.cleaned_data["recovery_code"])
+        if len(code) != 10:
+            raise forms.ValidationError("Recovery codes are 10 letters and digits, like ABCDE-23456.")
+        return code
+
+
+class RecoveryRegenerateForm(forms.Form):
+    """Replacing the code set needs the current password, not a 2FA code, so a
+    user who lost their device can still recover while signed in."""
+
+    password = forms.CharField(
+        label="Current password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+
+
+class DeleteAccountForm(forms.Form):
+    password = forms.CharField(
+        label="Current password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+    confirm = forms.BooleanField(
+        label="I understand that my profile, photo, messages and reviews will be removed and cannot be restored.",
+        error_messages={"required": "Tick the box to confirm you understand what deletion does."},
+    )
+
+
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("first_name", "last_name", "email", "phone", "avatar")
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email and (
+            User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists()
+        ):
+            raise forms.ValidationError("Another account already uses this email address.")
+        return email
 
     def clean_avatar(self):
         f = self.cleaned_data.get("avatar")

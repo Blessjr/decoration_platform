@@ -1,15 +1,27 @@
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.db.models import Avg, Count
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from accounts.models import User
+import json
+import logging
+
 from bookings.models import Review
 from catalog.models import PortfolioItem, Service
 
+from . import health
 from .models import Notification
+
+logger = logging.getLogger("csp")
+
+CSP_REPORT_MAX_BYTES = 32 * 1024
+CSP_REPORT_MAX_PER_MINUTE = 30
 
 
 def home(request):
@@ -37,12 +49,76 @@ def about(request):
     return render(request, "core/about.html")
 
 
+@require_GET
+def healthz(request):
+    """Readiness probe: 200 when the database and cache answer, 503 otherwise."""
+    ok, checks = health.run_checks()
+    response = JsonResponse(
+        {"status": "ok" if ok else "unavailable", "checks": checks},
+        status=200 if ok else 503,
+    )
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@csrf_exempt
+@require_POST
+def csp_report(request):
+    """Record browser CSP violations in the log (see CSP_REPORT_URI).
+
+    Browsers post these without a CSRF token, hence csrf_exempt. The body is
+    size-capped, per-IP throttled and truncated before logging so a hostile
+    client cannot turn the endpoint into a log-filling or memory abuse vector.
+    """
+    if _csp_report_throttled(request):
+        return HttpResponse(status=429)
+    if len(request.body) > CSP_REPORT_MAX_BYTES:
+        return HttpResponse(status=413)
+    try:
+        payload = json.loads(request.body or b"{}")
+    except ValueError:
+        return HttpResponse(status=400)
+    if not isinstance(payload, dict):
+        return HttpResponse(status=400)
+    report = payload.get("csp-report") or payload.get("csp-violation") or payload
+    logger.warning("CSP violation: %s", json.dumps(report)[:2000])
+    return HttpResponse(status=204)
+
+
+def _csp_report_throttled(request):
+    """Fixed one-minute window per client IP; fails open on cache errors."""
+    key = f"csp-report:{request.META.get('REMOTE_ADDR', '-')}"
+    try:
+        if cache.add(key, 1, timeout=60):
+            return False
+        return cache.incr(key) > CSP_REPORT_MAX_PER_MINUTE
+    except Exception:  # cache down must not swallow browser reports
+        return False
+
+
 def terms(request):
-    return render(request, "core/terms.html")
+    return render(request, "core/terms.html", {"policy_version": settings.POLICY_VERSION})
 
 
 def privacy(request):
-    return render(request, "core/privacy.html")
+    return render(request, "core/privacy.html", {"policy_version": settings.POLICY_VERSION})
+
+
+def cookies(request):
+    return render(request, "core/cookies.html", {"policy_version": settings.POLICY_VERSION})
+
+
+def retention(request):
+    return render(
+        request,
+        "core/retention.html",
+        {
+            "policy_version": settings.POLICY_VERSION,
+            "chat_retention_days": settings.CHAT_RETENTION_DAYS,
+            "audit_retention_days": settings.AUDIT_LOG_RETENTION_DAYS,
+            "throttle_retention_days": settings.THROTTLE_RETENTION_DAYS,
+        },
+    )
 
 
 def contact(request):

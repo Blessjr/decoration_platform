@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  DEBUG: "False"
+  SECRET_KEY: ci-only-secret-key-not-used-in-production-0123456789abcdef
+  ALLOWED_HOSTS: example.com
+  DATABASE_URL: sqlite:///ci.sqlite3
+  ALLOW_SQLITE: "True"
+  EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install pinned dependencies
+        run: pip install -r requirements.lock
+
+      - name: Every declared dependency must be in the lockfile
+        run: |
+          python - <<'PY'
+          import re, sys
+          declared = set()
+          for line in open("requirements.txt"):
+              line = line.split("#", 1)[0].strip()
+              if not line:
+                  continue
+              name = re.split(r"[<>=!~\[; ]", line, maxsplit=1)[0].lower()
+              declared.add(name.replace("_", "-"))
+          locked = set()
+          for line in open("requirements.lock"):
+              line = line.split("#", 1)[0].strip()
+              if not line or line.startswith("-"):
+                  continue
+              name = re.split(r"[<>=!~\[; ]", line, maxsplit=1)[0].lower()
+              locked.add(name.replace("_", "-"))
+          missing = declared - locked
+          if missing:
+              sys.exit(f"requirements.lock is missing: {', '.join(sorted(missing))}")
+          print(f"lockfile covers all {len(declared)} declared dependencies")
+          PY
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: Django system check (deploy)
+        run: python manage.py check --deploy
+
+      - name: Detect missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run test suite
+        run: python manage.py test
+
+      - name: Audit dependencies for known vulnerabilities
+        run: pip-audit -r requirements.lock

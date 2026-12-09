@@ -1,0 +1,26 @@
+{% extends base_template %}
+{% block page_title %}Delete my account{% endblock %}
+{% block content %}
+<div class="card card--medium">
+  <h2>Delete my account</h2>
+  <p class="muted">This cannot be undone. When you confirm:</p>
+  <ul class="muted">
+    <li>your name, email address, phone number and photo are erased;</li>
+    <li>your password is disabled and any two-factor setup and recovery codes are removed;</li>
+    <li>the text of messages you sent is replaced with a placeholder;</li>
+    <li>bookings you already placed are kept as anonymised business records, and reviews you
+      published stay visible without your name.</li>
+  </ul>
+  <p class="muted">
+    For your safety we email a confirmation link first. Nothing is deleted until you open it,
+    and the link only works while you are signed in.
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+    {% include "partials/form_fields.html" with form=form %}
+    <button class="btn btn-danger">Email me a confirmation link</button>
+  </form>
+  <p><a class="btn btn-soft" href="{% url 'accounts:profile' %}">Keep my account</a></p>
+</div>
+{% endblock %}

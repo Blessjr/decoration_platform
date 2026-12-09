@@ -8,4 +8,78 @@
     <button class="btn btn-brand">Save profile</button>
   </form>
 </div>
+
+<div class="card card--medium">
+  <h2>Account security</h2>
+  <p class="muted">
+    Email: <strong>{{ user.email|default:"—" }}</strong>
+    {% if user.email_verified %}
+      <span class="badge">Verified</span>
+    {% elif user.email %}
+      <span class="badge">Not verified</span>
+    {% endif %}
+  </p>
+  {% if user.email and not user.email_verified %}
+    <form method="post" action="{% url 'accounts:resend_verification' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'accounts:profile' %}">
+      <button class="btn btn-soft">Send verification email</button>
+    </form>
+  {% endif %}
+
+  <p class="muted">
+    Two-factor authentication:
+    <strong>{% if user.totp_enabled %}On{% else %}Off{% endif %}</strong>
+  </p>
+  <p>
+    <a class="btn btn-soft" href="{% url 'accounts:totp_setup' %}">
+      {% if user.totp_enabled %}Manage two-factor authentication{% else %}Set up two-factor authentication{% endif %}
+    </a>
+    <a class="btn btn-soft" href="{% url 'accounts:password_change' %}">Change password</a>
+    {% if user.totp_enabled %}
+      <a class="btn btn-soft" href="{% url 'accounts:recovery_codes' %}">Recovery codes</a>
+    {% endif %}
+  </p>
+  <p><a href="{% url 'accounts:password_reset' %}">Send a password reset link by email</a></p>
+</div>
+
+<div class="card card--medium">
+  <h2>Agreements</h2>
+  {% if outstanding_policies %}
+    <p class="muted">
+      Our policies were updated (version {{ policy_version }}). Please review and accept the
+      <a href="{% url 'core:terms' %}" target="_blank" rel="noopener">Terms of Service</a> and
+      <a href="{% url 'core:privacy' %}" target="_blank" rel="noopener">Privacy Policy</a>.
+    </p>
+    <form method="post" action="{% url 'accounts:accept_policies' %}">
+      {% csrf_token %}
+      <button class="btn btn-brand">I accept the current policies</button>
+    </form>
+  {% else %}
+    <p class="muted">You have accepted the current Terms of Service and Privacy Policy
+      (version {{ policy_version }}).</p>
+  {% endif %}
+  {% if consents %}
+    <details>
+      <summary>Acceptance history</summary>
+      <table>
+        <thead><tr><th>Policy</th><th>Version</th><th>Accepted</th></tr></thead>
+        <tbody>
+          {% for c in consents %}
+            <tr><td>{{ c.get_kind_display }}</td><td>{{ c.version }}</td><td>{{ c.accepted_at|date:"N j, Y, H:i" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  {% endif %}
+</div>
+
+<div class="card card--medium">
+  <h2>Your data</h2>
+  <p class="muted">Download a copy of everything we hold about you, or close your account.</p>
+  <p>
+    <a class="btn btn-soft" href="{% url 'accounts:data_export' %}">Download my data</a>
+    <a class="btn btn-soft" href="{% url 'accounts:delete_account' %}">Delete my account</a>
+  </p>
+</div>
 {% endblock %}
