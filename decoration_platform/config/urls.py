@@ -1,8 +1,14 @@
+import re
+from pathlib import Path
+
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.sitemaps.views import sitemap
-from django.urls import include, path
+from django.core.exceptions import SuspiciousFileOperation
+from django.http import Http404
+from django.urls import include, path, re_path
+from django.utils._os import safe_join
+from django.views.static import serve
 
 from core import views
 from core.sitemaps import ServiceSitemap, StaticViewSitemap
@@ -11,6 +17,26 @@ sitemaps = {
     "static": StaticViewSitemap,
     "services": ServiceSitemap,
 }
+
+
+def serve_media(request, path):
+    roots = [
+        settings.MEDIA_ROOT,
+        Path(settings.BASE_DIR) / "media",
+        settings.SEED_MEDIA_ROOT,
+    ]
+    for configured_root in roots:
+        if not configured_root:
+            continue
+        root = Path(configured_root)
+        try:
+            candidate = safe_join(str(root), path)
+        except SuspiciousFileOperation as exc:
+            raise Http404 from exc
+        if Path(candidate).is_file():
+            return serve(request, path, document_root=root)
+    raise Http404
+
 
 urlpatterns = [
     path("healthz/", views.healthz, name="healthz"),
@@ -29,4 +55,7 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    media_url = settings.MEDIA_URL
+    if media_url.startswith("/"):
+        prefix = media_url.lstrip("/").rstrip("/") + "/"
+        urlpatterns.append(re_path(r"^" + re.escape(prefix) + r"(?P<path>.*)$", serve_media))

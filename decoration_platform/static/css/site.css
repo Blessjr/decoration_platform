@@ -1922,7 +1922,7 @@ body[data-portal="kitchen-client"] .food-contact-band p.muted { color:#d8e4da; }
 
 
 /* Professional global backward navigation */
-.global-page-back { max-width:1440px; margin:0 auto; padding:.7rem clamp(1rem,3vw,1.5rem); background:var(--paper,#F8F5EF); border-bottom:1px solid var(--line,#e4ded3); }
+.global-page-back { display:flex; justify-content:flex-end; align-items:center; padding:.45rem clamp(1rem,3vw,1.5rem); background:var(--paper,#F8F5EF); border-top:1px solid var(--line,#e4ded3); }
 .back-button { display:inline-flex; align-items:center; gap:.45rem; min-height:42px; padding:.45rem .85rem; border:1px solid var(--line-strong,#d8cfbf); border-radius:999px; background:var(--card,#fff); color:var(--brand-ink,#153B2E); font:inherit; font-weight:700; cursor:pointer; text-decoration:none; box-shadow:0 4px 14px rgba(37,37,37,.04); }
 .back-button:hover { border-color:#C5A46D; background:#fff; transform:translateX(-1px); }
 .back-button:focus-visible { outline:3px solid #C5A46D; outline-offset:3px; }

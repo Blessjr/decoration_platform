@@ -14,6 +14,15 @@ def _dashboard_url(user):
     return reverse("kitchen:client_dashboard")
 
 
+def _show_back(request):
+    match = getattr(request, "resolver_match", None)
+    home_url = reverse("core:home")
+    is_home = request.path == home_url or bool(
+        match and match.namespace == "core" and match.url_name == "home"
+    )
+    return not is_home
+
+
 def _back_fallback(request):
     user = kitchen_user(request)
     kitchen_path = request.path.startswith("/imma-exotic-kitchen/") or request.path == "/imma-exotic-kitchen"
@@ -41,5 +50,6 @@ def kitchen(request):
         "kitchen_user": user,
         "kitchen_dashboard_url": _dashboard_url(user),
         "food_cart_count": food_cart_count,
+        "show_back": _show_back(request),
         "back_fallback": _back_fallback(request),
     }
